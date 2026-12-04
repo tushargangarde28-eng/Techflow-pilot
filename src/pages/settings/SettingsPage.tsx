@@ -1,0 +1,712 @@
+import { useState } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { z } from 'zod';
+import { Building2, KeyRound, Plus, ShieldCheck, Trash2, UserPlus, Users } from 'lucide-react';
+import { useAuthStore } from '@/stores/authStore';
+import { AUTH_CONTEXT_QUERY_KEY } from '@/hooks/useAuthContext';
+import {
+  createStaffAccount,
+  fetchRolePermissions,
+  fetchStaffRoster,
+  ownerRemoveStaffMember,
+  updateBusinessDetails,
+  updateBusinessSettings,
+  updateRolePermission,
+  updateStaffMember,
+} from '@/services/authService';
+import type { AppRole } from '@/types/pos';
+import { cn } from '@/lib/utils';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Badge } from '@/components/ui/badge';
+import { Switch } from '@/components/ui/switch';
+import { Select } from '@/components/ui/select';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
+
+type SettingsTab = 'staff' | 'permissions' | 'business';
+
+const newStaffSchema = z.object({
+  fullName: z.string().trim().min(2, 'Full name is required'),
+  email: z.string().trim().email('Valid email required'),
+  phone: z.string().trim().optional(),
+  role: z.enum(['manager', 'cashier']),
+  displayTitle: z.string().trim().optional(),
+  password: z.string().min(8, 'Temporary password must be at least 8 characters'),
+});
+
+type NewStaffFormValues = z.infer<typeof newStaffSchema>;
+
+export function SettingsPage() {
+  const queryClient = useQueryClient();
+  const { context } = useAuthStore();
+  const business = context?.business;
+  const settings = context?.settings;
+  const businessId = business?.id;
+
+  const [activeTab, setActiveTab] = useState<SettingsTab>('staff');
+  const [addStaffOpen, setAddStaffOpen] = useState(false);
+  const [feedback, setFeedback] = useState<{ type: 'ok' | 'err'; msg: string } | null>(null);
+
+  // Staff roster query
+  const staffQuery = useQuery({
+    queryKey: ['settings', 'staff', businessId],
+    queryFn: () => fetchStaffRoster(businessId!),
+    enabled: Boolean(businessId),
+  });
+
+  // Role permissions query
+  const permsQuery = useQuery({
+    queryKey: ['settings', 'permissions', businessId],
+    queryFn: () => fetchRolePermissions(businessId!),
+    enabled: Boolean(businessId),
+  });
+
+  // Toggle permission mutation
+  const permMutation = useMutation({
+    mutationFn: updateRolePermission,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['settings', 'permissions', businessId] });
+      queryClient.invalidateQueries({ queryKey: AUTH_CONTEXT_QUERY_KEY });
+      setFeedback({ type: 'ok', msg: 'Role permission updated and recorded in audit log.' });
+    },
+    onError: (err) => {
+      setFeedback({
+        type: 'err',
+        msg: err instanceof Error ? err.message : 'Failed to update permission',
+      });
+    },
+  });
+
+  // Update staff role/status mutation
+  const staffUpdateMutation = useMutation({
+    mutationFn: updateStaffMember,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['settings', 'staff', businessId] });
+      setFeedback({ type: 'ok', msg: 'Staff member updated and logged.' });
+    },
+    onError: (err) => {
+      setFeedback({
+        type: 'err',
+        msg: err instanceof Error ? err.message : 'Failed to update staff account',
+      });
+    },
+  });
+
+  const staffRemoveMutation = useMutation({
+    mutationFn: ownerRemoveStaffMember,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['settings', 'staff', businessId] });
+      setFeedback({ type: 'ok', msg: 'Staff member removed from business.' });
+    },
+    onError: (err) => {
+      setFeedback({
+        type: 'err',
+        msg: err instanceof Error ? err.message : 'Failed to remove staff member',
+      });
+    },
+  });
+
+  // Create staff form
+  const {
+    register: registerStaff,
+    handleSubmit: handleStaffSubmit,
+    reset: resetStaffForm,
+    formState: { errors: staffErrors, isSubmitting: creatingStaff },
+  } = useForm<NewStaffFormValues>({
+    resolver: zodResolver(newStaffSchema),
+    defaultValues: { role: 'cashier' },
+  });
+
+  const onCreateStaff = async (values: NewStaffFormValues) => {
+    if (!businessId) return;
+    setFeedback(null);
+    try {
+      await createStaffAccount({
+        businessId,
+        email: values.email,
+        password: values.password,
+        fullName: values.fullName,
+        phone: values.phone,
+        role: values.role,
+        displayTitle: values.displayTitle,
+      });
+      setFeedback({ type: 'ok', msg: `Created ${values.role} account for ${values.fullName}.` });
+      resetStaffForm({ role: 'cashier', fullName: '', email: '', phone: '', displayTitle: '', password: '' });
+      setAddStaffOpen(false);
+      queryClient.invalidateQueries({ queryKey: ['settings', 'staff', businessId] });
+    } catch (err) {
+      setFeedback({
+        type: 'err',
+        msg: err instanceof Error ? err.message : 'Could not create staff account. Ensure the create-staff-user Edge Function is deployed.',
+      });
+    }
+  };
+
+  // Business & Tax form state
+  const [bizForm, setBizForm] = useState({
+    name: business?.name ?? 'Hotel New Onkar',
+    legal_name: business?.legal_name ?? '',
+    address_line: business?.address_line ?? '',
+    phone: business?.phone ?? '',
+    gstin: business?.gstin ?? '',
+    fssai_license: business?.fssai_license ?? '',
+    excise_license: business?.excise_license ?? '',
+    invoice_prefix_food: settings?.invoice_prefix_food ?? 'HNO-F',
+    invoice_prefix_liquor: settings?.invoice_prefix_liquor ?? 'HNO-L',
+    invoice_prefix_combined: settings?.invoice_prefix_combined ?? 'HNO',
+    default_food_tax_percent: String(settings?.default_food_tax_percent ?? 5),
+    default_liquor_tax_percent: String(settings?.default_liquor_tax_percent ?? 0),
+    prices_include_tax: settings?.prices_include_tax ?? false,
+    allow_combined_food_liquor_bill: settings?.allow_combined_food_liquor_bill ?? true,
+    receipt_paper_width_mm: settings?.receipt_paper_width_mm ?? 80,
+    receipt_footer_note: settings?.receipt_footer_note ?? '',
+  });
+  const [savingBiz, setSavingBiz] = useState(false);
+
+  const handleSaveBusiness = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!businessId) return;
+    setSavingBiz(true);
+    setFeedback(null);
+    try {
+      await updateBusinessDetails(businessId, {
+        name: bizForm.name,
+        legal_name: bizForm.legal_name || null,
+        address_line: bizForm.address_line,
+        phone: bizForm.phone || null,
+        gstin: bizForm.gstin || null,
+        fssai_license: bizForm.fssai_license || null,
+        excise_license: bizForm.excise_license || null,
+      });
+      await updateBusinessSettings(businessId, {
+        invoice_prefix_food: bizForm.invoice_prefix_food,
+        invoice_prefix_liquor: bizForm.invoice_prefix_liquor,
+        invoice_prefix_combined: bizForm.invoice_prefix_combined,
+        default_food_tax_percent: Number(bizForm.default_food_tax_percent) || 0,
+        default_liquor_tax_percent: Number(bizForm.default_liquor_tax_percent) || 0,
+        prices_include_tax: bizForm.prices_include_tax,
+        allow_combined_food_liquor_bill: bizForm.allow_combined_food_liquor_bill,
+        receipt_paper_width_mm: bizForm.receipt_paper_width_mm as 58 | 80,
+        receipt_footer_note: bizForm.receipt_footer_note || null,
+      });
+      queryClient.invalidateQueries({ queryKey: AUTH_CONTEXT_QUERY_KEY });
+      setFeedback({ type: 'ok', msg: 'Business details and POS billing settings saved.' });
+    } catch (err) {
+      setFeedback({
+        type: 'err',
+        msg: err instanceof Error ? err.message : 'Failed to save settings',
+      });
+    } finally {
+      setSavingBiz(false);
+    }
+  };
+
+  // Group role_permissions by permission_key
+  const permissionMatrix = (() => {
+    const rows = permsQuery.data ?? [];
+    const grouped = new Map<
+      string,
+      {
+        permissionKey: string;
+        description: string;
+        roles: Partial<Record<AppRole, boolean>>;
+      }
+    >();
+    for (const row of rows) {
+      const existing = grouped.get(row.permission_key) ?? {
+        permissionKey: row.permission_key,
+        description: row.description ?? row.permission_key,
+        roles: {},
+      };
+      existing.roles[row.role] = row.is_allowed;
+      grouped.set(row.permission_key, existing);
+    }
+    return Array.from(grouped.values());
+  })();
+
+  return (
+    <div className="space-y-5">
+      <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+        <div>
+          <h2 className="text-xl font-bold tracking-tight">Settings &amp; Access Control</h2>
+          <p className="text-sm text-muted-foreground">
+            Owner-only management of staff accounts, server-enforced permissions, and GST/invoice settings.
+          </p>
+        </div>
+
+        {activeTab === 'staff' && (
+          <Button onClick={() => setAddStaffOpen(true)} className="gap-2">
+            <UserPlus className="h-4 w-4" />
+            Add Staff Account
+          </Button>
+        )}
+      </div>
+
+      {feedback && (
+        <div
+          className={cn(
+            'rounded-xl border px-4 py-3 text-sm font-medium',
+            feedback.type === 'ok'
+              ? 'border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300'
+              : 'border-destructive/30 bg-destructive/10 text-destructive'
+          )}
+        >
+          {feedback.msg}
+        </div>
+      )}
+
+      {/* Responsive Tab Selector */}
+      <div className="flex flex-wrap gap-2 border-b pb-3">
+        {[
+          { id: 'staff' as const, label: 'Staff Accounts', icon: Users },
+          { id: 'permissions' as const, label: 'Role Permissions', icon: KeyRound },
+          { id: 'business' as const, label: 'Business & Tax', icon: Building2 },
+        ].map((tab) => {
+          const Icon = tab.icon;
+          const active = activeTab === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setActiveTab(tab.id)}
+              className={cn(
+                'inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-medium transition-colors',
+                active
+                  ? 'bg-primary text-primary-foreground shadow-sm'
+                  : 'bg-card text-muted-foreground border hover:bg-secondary hover:text-foreground'
+              )}
+            >
+              <Icon className="h-4 w-4" />
+              {tab.label}
+            </button>
+          );
+        })}
+      </div>
+
+      {/* TAB 1: STAFF ACCOUNTS */}
+      {activeTab === 'staff' && (
+        <Card>
+          <CardHeader>
+            <CardTitle>Staff Members</CardTitle>
+            <CardDescription>
+              Only the Owner can create or modify Manager and Cashier accounts.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            {staffQuery.isLoading ? (
+              <p className="text-sm text-muted-foreground">Loading staff roster...</p>
+            ) : staffQuery.isError ? (
+              <p className="text-sm text-destructive">Failed to load staff roster.</p>
+            ) : (
+              <div className="space-y-3">
+                {(staffQuery.data ?? []).map((member) => {
+                  const isSelf = member.user_id === context?.profile?.id;
+                  return (
+                    <div
+                      key={member.id}
+                      className="flex flex-col justify-between gap-3 rounded-xl border p-4 sm:flex-row sm:items-center"
+                    >
+                      <div className="space-y-0.5">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-semibold">
+                            {member.profile?.full_name ?? 'Staff User'}
+                          </span>
+                          <Badge variant={member.is_active ? 'success' : 'destructive'}>
+                            {member.is_active ? 'Active' : 'Disabled'}
+                          </Badge>
+                          {isSelf && <Badge variant="outline">You</Badge>}
+                        </div>
+                        <p className="text-xs text-muted-foreground">
+                          {member.profile?.email} {member.profile?.phone ? `• ${member.profile.phone}` : ''}
+                        </p>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-3">
+                        <Select
+                          value={member.role}
+                          disabled={isSelf || staffUpdateMutation.isPending}
+                          onChange={(e) =>
+                            staffUpdateMutation.mutate({
+                              businessId: businessId!,
+                              memberId: member.id,
+                              role: e.target.value as AppRole,
+                              isActive: member.is_active,
+                            })
+                          }
+                          className="w-36 h-9"
+                        >
+                          <option value="owner">Owner</option>
+                          <option value="manager">Manager</option>
+                          <option value="cashier">Cashier</option>
+                        </Select>
+
+                        <div className="flex items-center gap-2">
+                          <span className="text-xs text-muted-foreground">Active</span>
+                          <Switch
+                            checked={member.is_active}
+                            disabled={isSelf || staffUpdateMutation.isPending}
+                            onCheckedChange={(checked) =>
+                              staffUpdateMutation.mutate({
+                                businessId: businessId!,
+                                memberId: member.id,
+                                role: member.role,
+                                isActive: checked,
+                              })
+                            }
+                          />
+                        </div>
+
+                        {!isSelf && (
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="ghost"
+                            className="text-destructive"
+                            disabled={staffRemoveMutation.isPending}
+                            onClick={() => {
+                              if (
+                                !window.confirm(
+                                  `Remove ${member.profile?.full_name ?? 'this staff member'} from Hotel New Onkar?`
+                                )
+                              ) {
+                                return;
+                              }
+                              staffRemoveMutation.mutate({
+                                businessId: businessId!,
+                                memberId: member.id,
+                              });
+                            }}
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      )}
+
+      {/* TAB 2: ROLE PERMISSIONS MATRIX */}
+      {activeTab === 'permissions' && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <ShieldCheck className="h-5 w-5 text-primary" />
+              Server-Enforced Role Permissions
+            </CardTitle>
+            <CardDescription>
+              Changes apply directly to PostgreSQL RLS policies and RPC checks. Owner always retains full access.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            {permsQuery.isLoading ? (
+              <p className="text-sm text-muted-foreground">Loading permissions...</p>
+            ) : (
+              <div className="space-y-2.5">
+                {permissionMatrix.map((item) => (
+                  <div
+                    key={item.permissionKey}
+                    className="flex flex-col justify-between gap-3 rounded-xl border p-3.5 sm:flex-row sm:items-center"
+                  >
+                    <div className="space-y-0.5">
+                      <p className="text-sm font-semibold">{item.description}</p>
+                      <p className="font-mono text-xs text-muted-foreground">
+                        {item.permissionKey}
+                      </p>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-4">
+                      <div className="flex items-center gap-2">
+                        <span className="text-xs font-medium text-muted-foreground">Owner</span>
+                        <Switch checked={true} disabled />
+                      </div>
+
+                      <div className="flex items-center gap-2">
+                        <span className="text-xs font-medium text-muted-foreground">Manager</span>
+                        <Switch
+                          checked={Boolean(item.roles.manager)}
+                          disabled={permMutation.isPending}
+                          onCheckedChange={(val) =>
+                            permMutation.mutate({
+                              businessId: businessId!,
+                              role: 'manager',
+                              permissionKey: item.permissionKey,
+                              isAllowed: val,
+                            })
+                          }
+                        />
+                      </div>
+
+                      <div className="flex items-center gap-2">
+                        <span className="text-xs font-medium text-muted-foreground">Cashier</span>
+                        <Switch
+                          checked={Boolean(item.roles.cashier)}
+                          disabled={permMutation.isPending}
+                          onCheckedChange={(val) =>
+                            permMutation.mutate({
+                              businessId: businessId!,
+                              role: 'cashier',
+                              permissionKey: item.permissionKey,
+                              isAllowed: val,
+                            })
+                          }
+                        />
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      )}
+
+      {/* TAB 3: BUSINESS & TAX SETTINGS */}
+      {activeTab === 'business' && (
+        <form onSubmit={handleSaveBusiness} className="space-y-5">
+          <Card>
+            <CardHeader>
+              <CardTitle>Hotel &amp; License Details</CardTitle>
+              <CardDescription>Printed on invoices and PDF reports.</CardDescription>
+            </CardHeader>
+            <CardContent className="grid gap-4 sm:grid-cols-2">
+              <div className="space-y-1.5">
+                <Label>Display Name</Label>
+                <Input
+                  value={bizForm.name}
+                  onChange={(e) => setBizForm({ ...bizForm, name: e.target.value })}
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label>Legal Business Name</Label>
+                <Input
+                  value={bizForm.legal_name}
+                  onChange={(e) => setBizForm({ ...bizForm, legal_name: e.target.value })}
+                />
+              </div>
+              <div className="space-y-1.5 sm:col-span-2">
+                <Label>Address Line</Label>
+                <Input
+                  value={bizForm.address_line}
+                  onChange={(e) => setBizForm({ ...bizForm, address_line: e.target.value })}
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label>Contact Phone</Label>
+                <Input
+                  value={bizForm.phone}
+                  onChange={(e) => setBizForm({ ...bizForm, phone: e.target.value })}
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label>GSTIN</Label>
+                <Input
+                  value={bizForm.gstin}
+                  onChange={(e) => setBizForm({ ...bizForm, gstin: e.target.value })}
+                  placeholder="27XXXXX..."
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label>FSSAI License No.</Label>
+                <Input
+                  value={bizForm.fssai_license}
+                  onChange={(e) => setBizForm({ ...bizForm, fssai_license: e.target.value })}
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label>State Excise / Bar License</Label>
+                <Input
+                  value={bizForm.excise_license}
+                  onChange={(e) => setBizForm({ ...bizForm, excise_license: e.target.value })}
+                />
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>Tax, Invoice &amp; Thermal Printer Configuration</CardTitle>
+              <CardDescription>
+                Defaults for Food &amp; Liquor billing and 58mm/80mm thermal receipts.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="grid gap-4 sm:grid-cols-3">
+              <div className="space-y-1.5">
+                <Label>Food Invoice Prefix</Label>
+                <Input
+                  value={bizForm.invoice_prefix_food}
+                  onChange={(e) => setBizForm({ ...bizForm, invoice_prefix_food: e.target.value })}
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label>Liquor Invoice Prefix</Label>
+                <Input
+                  value={bizForm.invoice_prefix_liquor}
+                  onChange={(e) =>
+                    setBizForm({ ...bizForm, invoice_prefix_liquor: e.target.value })
+                  }
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label>Combined Bill Prefix</Label>
+                <Input
+                  value={bizForm.invoice_prefix_combined}
+                  onChange={(e) =>
+                    setBizForm({ ...bizForm, invoice_prefix_combined: e.target.value })
+                  }
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label>Default Food Tax (%)</Label>
+                <Input
+                  type="number"
+                  step="0.01"
+                  value={bizForm.default_food_tax_percent}
+                  onChange={(e) =>
+                    setBizForm({ ...bizForm, default_food_tax_percent: e.target.value })
+                  }
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label>Default Liquor Tax (%)</Label>
+                <Input
+                  type="number"
+                  step="0.01"
+                  value={bizForm.default_liquor_tax_percent}
+                  onChange={(e) =>
+                    setBizForm({ ...bizForm, default_liquor_tax_percent: e.target.value })
+                  }
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label>Thermal Paper Width</Label>
+                <Select
+                  value={String(bizForm.receipt_paper_width_mm)}
+                  onChange={(e) =>
+                    setBizForm({
+                      ...bizForm,
+                      receipt_paper_width_mm: Number(e.target.value) as 58 | 80,
+                    })
+                  }
+                >
+                  <option value="80">80mm Thermal</option>
+                  <option value="58">58mm Thermal</option>
+                </Select>
+              </div>
+              <div className="flex items-center justify-between rounded-xl border p-3 sm:col-span-3">
+                <div>
+                  <p className="text-sm font-medium">Allow Combined Food + Liquor Bills</p>
+                  <p className="text-xs text-muted-foreground">
+                    Enable generating a combined invoice alongside separate Food and Bar bills.
+                  </p>
+                </div>
+                <Switch
+                  checked={bizForm.allow_combined_food_liquor_bill}
+                  onCheckedChange={(v) =>
+                    setBizForm({ ...bizForm, allow_combined_food_liquor_bill: v })
+                  }
+                />
+              </div>
+              <div className="space-y-1.5 sm:col-span-3">
+                <Label>Receipt Footer Note</Label>
+                <Input
+                  value={bizForm.receipt_footer_note}
+                  onChange={(e) => setBizForm({ ...bizForm, receipt_footer_note: e.target.value })}
+                />
+              </div>
+            </CardContent>
+          </Card>
+
+          <div className="flex justify-end">
+            <Button type="submit" size="lg" disabled={savingBiz}>
+              {savingBiz ? 'Saving Settings...' : 'Save Business Settings'}
+            </Button>
+          </div>
+        </form>
+      )}
+
+      {/* ADD STAFF MODAL */}
+      <Dialog open={addStaffOpen} onOpenChange={setAddStaffOpen}>
+        <DialogContent onClose={() => setAddStaffOpen(false)}>
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Plus className="h-5 w-5 text-primary" /> Create Staff Account
+            </DialogTitle>
+            <DialogDescription>
+              Creates a Supabase Auth login via the secure Edge Function and assigns their role.
+            </DialogDescription>
+          </DialogHeader>
+
+          <form onSubmit={handleStaffSubmit(onCreateStaff)} className="space-y-3.5">
+            <div className="space-y-1">
+              <Label>Full Name</Label>
+              <Input placeholder="e.g. Ganesh Shinde" {...registerStaff('fullName')} />
+              {staffErrors.fullName && (
+                <p className="text-xs text-destructive">{staffErrors.fullName.message}</p>
+              )}
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className="space-y-1">
+                <Label>Email</Label>
+                <Input type="email" placeholder="staff@hotelnewonkar.in" {...registerStaff('email')} />
+                {staffErrors.email && (
+                  <p className="text-xs text-destructive">{staffErrors.email.message}</p>
+                )}
+              </div>
+              <div className="space-y-1">
+                <Label>Phone (Optional)</Label>
+                <Input placeholder="98XXXXXXXX" {...registerStaff('phone')} />
+              </div>
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className="space-y-1">
+                <Label>Role</Label>
+                <Select {...registerStaff('role')}>
+                  <option value="cashier">Cashier</option>
+                  <option value="manager">Manager</option>
+                </Select>
+              </div>
+              <div className="space-y-1">
+                <Label>Title (Optional)</Label>
+                <Input placeholder="e.g. Bar Cashier" {...registerStaff('displayTitle')} />
+              </div>
+            </div>
+
+            <div className="space-y-1">
+              <Label>Temporary Password</Label>
+              <Input type="password" placeholder="Min 8 characters" {...registerStaff('password')} />
+              {staffErrors.password && (
+                <p className="text-xs text-destructive">{staffErrors.password.message}</p>
+              )}
+            </div>
+
+            <div className="flex justify-end gap-2 pt-2">
+              <Button type="button" variant="outline" onClick={() => setAddStaffOpen(false)}>
+                Cancel
+              </Button>
+              <Button type="submit" disabled={creatingStaff}>
+                {creatingStaff ? 'Creating...' : 'Create Account'}
+              </Button>
+            </div>
+          </form>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}
