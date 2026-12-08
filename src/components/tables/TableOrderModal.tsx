@@ -75,6 +75,7 @@ export function TableOrderModal({
 
   const [staged, setStaged] = useState<Record<string, number>>({});
   const [notes, setNotes] = useState('');
+  const [covers, setCovers] = useState('1');
   const [addingItems, setAddingItems] = useState(false);
   const [showMoreActions, setShowMoreActions] = useState(false);
   const [transferTargetId, setTransferTargetId] = useState('');
@@ -106,6 +107,7 @@ export function TableOrderModal({
   const resetLocalState = () => {
     setStaged({});
     setNotes('');
+    setCovers('1');
     setAddingItems(false);
     setShowMoreActions(false);
     setTransferTargetId('');
@@ -257,11 +259,26 @@ export function TableOrderModal({
               }
             />
 
-            <Input
-              placeholder="Order notes (e.g., Jain, less spicy, bar counter)"
-              value={notes}
-              onChange={(e) => setNotes(e.target.value)}
-            />
+            <div className="grid gap-2 sm:grid-cols-4">
+              <div className="sm:col-span-3">
+                <Input
+                  placeholder="Order notes (e.g., Jain, less spicy, bar counter)"
+                  value={notes}
+                  onChange={(e) => setNotes(e.target.value)}
+                />
+              </div>
+              <div>
+                <Input
+                  type="number"
+                  min={1}
+                  max={99}
+                  value={covers}
+                  onChange={(e) => setCovers(e.target.value)}
+                  placeholder="Covers"
+                  title="Number of guests / covers"
+                />
+              </div>
+            </div>
 
             <div className="flex flex-col gap-2 border-t pt-3 sm:flex-row sm:items-center sm:justify-between">
               <div className="text-sm">
@@ -275,6 +292,7 @@ export function TableOrderModal({
                 disabled={openOrderMutation.isPending || !hasPermission('orders.create')}
                 onClick={async () => {
                   const itemsPayload = stagedMapToInputs(staged);
+                  const coverCount = Math.max(1, parseInt(covers, 10) || 1);
                   if (!isOnline) {
                     await queueDraftOrder({
                       orderType: 'dine_in',
@@ -292,6 +310,7 @@ export function TableOrderModal({
                     tableId: table.id,
                     items: itemsPayload,
                     notes,
+                    covers: coverCount,
                   });
                 }}
               >

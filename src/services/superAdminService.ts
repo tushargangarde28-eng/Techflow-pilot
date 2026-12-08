@@ -340,6 +340,7 @@ export async function updateAdminBusinessInvoiceConfig(params: {
   villageCity?: string;
   district?: string;
   state?: string;
+  pincode?: string;
   phone?: string;
   gstin?: string;
   fssaiLicense?: string;
@@ -350,10 +351,16 @@ export async function updateAdminBusinessInvoiceConfig(params: {
   invoicePrefixCombined: string;
   defaultFoodTaxPercent: number;
   defaultLiquorTaxPercent: number;
+  gstEnabled?: boolean;
+  discountEnabled?: boolean;
+  serviceChargePercent?: number;
   pricesIncludeTax: boolean;
   allowCombinedFoodLiquorBill: boolean;
   receiptPaperWidthMm: 58 | 80;
   receiptFooterNote?: string;
+  upiId?: string;
+  upiPayeeName?: string;
+  upiQrUrl?: string;
   invoiceTemplate: InvoiceTemplateConfig;
 }): Promise<AdminBusinessInvoiceConfig> {
   const sb = requireSupabase();
@@ -380,6 +387,13 @@ export async function updateAdminBusinessInvoiceConfig(params: {
     p_receipt_paper_width_mm: params.receiptPaperWidthMm,
     p_receipt_footer_note: params.receiptFooterNote ?? null,
     p_invoice_template: params.invoiceTemplate,
+    p_pincode: params.pincode ?? null,
+    p_upi_id: params.upiId ?? null,
+    p_upi_payee_name: params.upiPayeeName ?? null,
+    p_upi_qr_url: params.upiQrUrl ?? null,
+    p_service_charge_percent: params.serviceChargePercent ?? 0,
+    p_gst_enabled: params.gstEnabled ?? true,
+    p_discount_enabled: params.discountEnabled ?? true,
   });
   if (error) throw error;
   return data as AdminBusinessInvoiceConfig;

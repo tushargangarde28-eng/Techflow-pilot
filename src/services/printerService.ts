@@ -131,12 +131,16 @@ export async function writeEscPosBytes(
   }
 }
 
-export async function printInvoiceToBluetooth(invoice: Invoice): Promise<void> {
+export async function printInvoiceToBluetooth(
+  invoice: Invoice,
+  options?: { paperWidthMm?: 58 | 80; isReprint?: boolean }
+): Promise<void> {
   const cfg = await getSavedPrinterConfig();
   if (!cfg) {
     throw new Error('No Bluetooth thermal printer configured. Open Printer Setup first.');
   }
-  const text = buildThermalReceiptText(invoice, cfg.paperWidthMm);
+  const width = options?.paperWidthMm ?? cfg.paperWidthMm;
+  const text = buildThermalReceiptText(invoice, width, { isReprint: options?.isReprint });
   const bytes = encodeEscPosReceipt(text);
   await writeEscPosBytes(cfg, bytes);
 }

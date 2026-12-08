@@ -72,15 +72,20 @@ export async function openTableWithOrder(params: {
   items: OrderItemInput[];
   notes?: string;
   idempotencyKey?: string;
+  covers?: number;
 }): Promise<Order> {
   const sb = requireSupabase();
-  const { data, error } = await sb.rpc('open_table_with_order', {
+  const payload: Record<string, unknown> = {
     p_business_id: params.businessId,
     p_table_id: params.tableId,
     p_items: params.items,
     p_notes: params.notes ?? null,
     p_idempotency_key: params.idempotencyKey ?? crypto.randomUUID(),
-  });
+  };
+  if (typeof params.covers === 'number' && params.covers > 0) {
+    payload.p_covers = Math.floor(params.covers);
+  }
+  const { data, error } = await sb.rpc('open_table_with_order', payload);
   if (error) throw error;
   return data as Order;
 }

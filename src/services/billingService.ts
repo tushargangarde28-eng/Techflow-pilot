@@ -47,7 +47,7 @@ export async function fetchInvoices(businessId: string): Promise<Invoice[]> {
   const { data, error } = await sb
     .from('invoices')
     .select(
-      '*, invoice_items(*), customer:customers(id, full_name, phone), order:orders(id, order_number, order_type)'
+      '*, invoice_items(*), payment_allocations(allocated_amount, payment:payments(payment_method, reference_number, paid_at, is_refund)), customer:customers(id, full_name, phone), order:orders(*, waiter:profiles!orders_assigned_waiter_id_fkey(id, full_name))'
     )
     .eq('business_id', businessId)
     .is('deleted_at', null)
@@ -56,6 +56,38 @@ export async function fetchInvoices(businessId: string): Promise<Invoice[]> {
 
   if (error) throw error;
   return (data ?? []) as Invoice[];
+}
+
+export async function fetchInvoiceById(
+  businessId: string,
+  invoiceId: string
+): Promise<Invoice | null> {
+  const sb = requireSupabase();
+  const { data, error } = await sb
+    .from('invoices')
+    .select(
+      '*, invoice_items(*), payment_allocations(allocated_amount, payment:payments(payment_method, reference_number, paid_at, is_refund)), customer:customers(id, full_name, phone), order:orders(*, waiter:profiles!orders_assigned_waiter_id_fkey(id, full_name))'
+    )
+    .eq('business_id', businessId)
+    .eq('id', invoiceId)
+    .is('deleted_at', null)
+    .maybeSingle();
+
+  if (error) throw error;
+  return (data as Invoice | null) ?? null;
+}
+
+export async function recordInvoicePrint(params: {
+  businessId: string;
+  invoiceId: string;
+}): Promise<Invoice | null> {
+  const sb = requireSupabase();
+  const { data, error } = await sb.rpc('record_invoice_print', {
+    p_business_id: params.businessId,
+    p_invoice_id: params.invoiceId,
+  });
+  if (error) throw error;
+  return (data as Invoice | null) ?? null;
 }
 
 export async function generateInvoiceFromOrder(params: {

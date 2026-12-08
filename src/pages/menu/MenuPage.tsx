@@ -216,9 +216,11 @@ export function MenuPage() {
       sellingPrice: '',
       purchaseCost: '',
       taxPercent: String(
-        defaultBilling === 'liquor'
-          ? (settings?.default_liquor_tax_percent ?? 0)
-          : (settings?.default_food_tax_percent ?? 5)
+        settings?.gst_enabled === false
+          ? 0
+          : defaultBilling === 'liquor'
+            ? (settings?.default_liquor_tax_percent ?? 0)
+            : (settings?.default_food_tax_percent ?? 5)
       ),
       unit: defaultBilling === 'liquor' ? '60ml' : 'plate',
       vegType: defaultBilling === 'liquor' ? 'na' : 'veg',

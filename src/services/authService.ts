@@ -157,10 +157,17 @@ export async function updateBusinessSettings(
       | 'invoice_prefix_combined'
       | 'default_food_tax_percent'
       | 'default_liquor_tax_percent'
+      | 'gst_enabled'
+      | 'discount_enabled'
+      | 'service_charge_percent'
       | 'prices_include_tax'
       | 'allow_combined_food_liquor_bill'
       | 'receipt_paper_width_mm'
       | 'receipt_footer_note'
+      | 'upi_id'
+      | 'upi_payee_name'
+      | 'upi_qr_url'
+      | 'invoice_template'
     >
   >
 ) {

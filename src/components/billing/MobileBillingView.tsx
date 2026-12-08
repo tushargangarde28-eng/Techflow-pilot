@@ -4,8 +4,11 @@ import {
   Bluetooth,
   CheckCircle2,
   CloudOff,
+  Eye,
+  FileDown,
   Plus,
   Printer,
+  RotateCcw,
   Trash2,
 } from 'lucide-react';
 import type {
@@ -43,7 +46,7 @@ interface MobileBillingViewProps {
   setBillScope: (scope: BillScope) => void;
   unbilledItems: OrderItem[];
   scopedItems: OrderItem[];
-  previewTotals: { sub: number; tax: number; gross: number; disc: number; finalTotal: number };
+  previewTotals: { sub: number; tax: number; gross: number; disc: number; serviceCharge?: number; finalTotal: number };
   canDiscount: boolean;
   discountInput: string;
   setDiscountInput: (v: string) => void;
@@ -62,6 +65,9 @@ interface MobileBillingViewProps {
   isOwner: boolean;
   onOpenPayment: (inv: Invoice) => void;
   onPreviewReceipt: (inv: Invoice) => void;
+  onPrintBill: (inv: Invoice) => void;
+  onReprintBill: (inv: Invoice) => void;
+  onDownloadPdf: (inv: Invoice) => void;
   onDeleteBill: (inv: Invoice) => void;
   onOpenPrinterSetup: () => void;
   feedback: { type: 'ok' | 'err'; msg: string } | null;
@@ -313,7 +319,13 @@ export function MobileBillingView(props: MobileBillingViewProps) {
                 onClick={() => setShowExtras((v) => !v)}
                 className="text-xs font-semibold text-primary"
               >
-                {showExtras ? 'Hide Guest & Discount' : '+ Add Guest Phone or Discount'}
+                {showExtras
+                  ? props.canDiscount
+                    ? 'Hide Guest & Discount'
+                    : 'Hide Guest Details'
+                  : props.canDiscount
+                    ? '+ Add Guest Phone or Discount'
+                    : '+ Add Guest Name / Phone'}
               </button>
 
               {showExtras && (
@@ -350,7 +362,9 @@ export function MobileBillingView(props: MobileBillingViewProps) {
                 {!props.walkInMode && (
                   <div className="mb-1 flex justify-between text-xs opacity-80 tabular-nums">
                     <span>Subtotal {formatINR(props.previewTotals.sub)}</span>
-                    <span>Tax {formatINR(props.previewTotals.tax)}</span>
+                    {props.previewTotals.tax > 0 && (
+                      <span>Tax {formatINR(props.previewTotals.tax)}</span>
+                    )}
                   </div>
                 )}
                 <div className="flex items-baseline justify-between">
@@ -420,16 +434,46 @@ export function MobileBillingView(props: MobileBillingViewProps) {
                   </span>
                 </div>
 
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <Button
                     type="button"
                     variant="outline"
-                    size="touch"
-                    className="flex-1"
+                    size="sm"
                     onClick={() => props.onPreviewReceipt(inv)}
                   >
-                    <Printer className="h-4 w-4" />
-                    Receipt
+                    <Eye className="h-4 w-4" />
+                    Preview
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => props.onDownloadPdf(inv)}
+                  >
+                    <FileDown className="h-4 w-4" />
+                    PDF
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() =>
+                      (inv.print_count ?? 0) > 0
+                        ? props.onReprintBill(inv)
+                        : props.onPrintBill(inv)
+                    }
+                  >
+                    {(inv.print_count ?? 0) > 0 ? (
+                      <>
+                        <RotateCcw className="h-4 w-4" />
+                        Reprint
+                      </>
+                    ) : (
+                      <>
+                        <Printer className="h-4 w-4" />
+                        Print
+                      </>
+                    )}
                   </Button>
                   {props.canAcceptPayment && (
                     <Button
@@ -490,20 +534,53 @@ export function MobileBillingView(props: MobileBillingViewProps) {
                   {formatDateTime(inv.issued_at)}
                 </p>
               </div>
-              <div className="flex items-center gap-2 shrink-0">
-                <span className="font-bold text-sm tabular-nums">
+              <div className="flex items-center gap-1.5 shrink-0">
+                <span className="font-bold text-sm tabular-nums mr-1">
                   {formatINR(inv.total_amount)}
                 </span>
-                {props.canReprint && (
-                  <Button
-                    type="button"
-                    size="icon"
-                    variant="outline"
-                    onClick={() => props.onPreviewReceipt(inv)}
-                    aria-label="Print receipt"
-                  >
-                    <Printer className="h-4 w-4" />
-                  </Button>
+                {inv.status !== 'cancelled' && (
+                  <>
+                    <Button
+                      type="button"
+                      size="icon"
+                      variant="outline"
+                      onClick={() => props.onPreviewReceipt(inv)}
+                      aria-label="Preview receipt"
+                      title="Preview Bill"
+                    >
+                      <Eye className="h-4 w-4" />
+                    </Button>
+                    <Button
+                      type="button"
+                      size="icon"
+                      variant="outline"
+                      onClick={() => props.onDownloadPdf(inv)}
+                      aria-label="Download PDF"
+                      title="Download PDF"
+                    >
+                      <FileDown className="h-4 w-4" />
+                    </Button>
+                    {props.canReprint && (
+                      <Button
+                        type="button"
+                        size="icon"
+                        variant="outline"
+                        onClick={() =>
+                          (inv.print_count ?? 0) > 0
+                            ? props.onReprintBill(inv)
+                            : props.onPrintBill(inv)
+                        }
+                        aria-label={(inv.print_count ?? 0) > 0 ? 'Reprint receipt' : 'Print receipt'}
+                        title={(inv.print_count ?? 0) > 0 ? 'Reprint Bill' : 'Print Bill'}
+                      >
+                        {(inv.print_count ?? 0) > 0 ? (
+                          <RotateCcw className="h-4 w-4" />
+                        ) : (
+                          <Printer className="h-4 w-4" />
+                        )}
+                      </Button>
+                    )}
+                  </>
                 )}
                 {props.isOwner && (
                   <Button

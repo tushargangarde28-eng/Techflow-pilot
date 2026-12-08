@@ -118,12 +118,18 @@ export interface InvoiceTemplateConfig {
   show_fssai?: boolean;
   show_excise?: boolean;
   show_table_or_order?: boolean;
+  show_waiter?: boolean;
+  show_covers?: boolean;
   show_customer_details?: boolean;
+  show_category_headers?: boolean;
+  show_item_notes?: boolean;
   show_item_rate_breakdown?: boolean;
   show_tax_breakdown?: boolean;
+  show_service_charge?: boolean;
   tax_label_mode?: 'cgst_sgst' | 'gst_single';
   show_discount_line?: boolean;
   show_payment_status?: boolean;
+  show_qr_code?: boolean;
   show_footer_note?: boolean;
   thank_you_text?: string;
   show_powered_by?: boolean;
@@ -137,10 +143,16 @@ export interface BusinessSettings {
   invoice_prefix_combined: string;
   default_food_tax_percent: number;
   default_liquor_tax_percent: number;
+  gst_enabled?: boolean;
+  discount_enabled?: boolean;
+  service_charge_percent?: number;
   prices_include_tax: boolean;
   allow_combined_food_liquor_bill: boolean;
   receipt_paper_width_mm: 58 | 80;
   receipt_footer_note: string | null;
+  upi_id?: string | null;
+  upi_payee_name?: string | null;
+  upi_qr_url?: string | null;
   enabled_payment_methods: PaymentMethod[];
   invoice_template?: InvoiceTemplateConfig;
 }
@@ -263,6 +275,8 @@ export interface InvoiceItem {
   menu_item_id: string;
   item_name_snapshot: string;
   billing_category: BillingCategory;
+  category_name_snapshot?: string | null;
+  notes_snapshot?: string | null;
   unit_snapshot: string;
   unit_price: number;
   cost_price_snapshot: number | null;
@@ -271,6 +285,16 @@ export interface InvoiceItem {
   line_subtotal: number;
   line_tax: number;
   line_total: number;
+}
+
+export interface InvoicePaymentAllocation {
+  allocated_amount: number;
+  payment?: {
+    payment_method: PaymentMethod;
+    reference_number: string | null;
+    paid_at: string;
+    is_refund: boolean;
+  } | null;
 }
 
 export interface Invoice {
@@ -285,10 +309,16 @@ export interface Invoice {
   discount_amount: number;
   discount_reason: string | null;
   tax_amount: number;
+  service_charge_amount?: number;
   total_amount: number;
   paid_amount: number;
   balance_amount: number;
   table_number_snapshot: string | null;
+  covers_snapshot?: number | null;
+  waiter_name_snapshot?: string | null;
+  order_type_snapshot?: string | null;
+  print_count?: number;
+  last_printed_at?: string | null;
   business_snapshot: {
     name?: string;
     legal_name?: string | null;
@@ -297,11 +327,17 @@ export interface Invoice {
     village_city?: string;
     district?: string;
     state?: string;
+    pincode?: string | null;
     phone?: string | null;
     gstin?: string | null;
     fssai_license?: string | null;
     excise_license?: string | null;
     paper_width_mm?: 58 | 80;
+    prices_include_tax?: boolean;
+    service_charge_percent?: number;
+    upi_id?: string | null;
+    upi_payee_name?: string | null;
+    upi_qr_url?: string | null;
     footer_note?: string | null;
     invoice_template?: InvoiceTemplateConfig;
   };
@@ -310,8 +346,15 @@ export interface Invoice {
   cancelled_at: string | null;
   cancellation_reason: string | null;
   invoice_items?: InvoiceItem[];
+  payment_allocations?: InvoicePaymentAllocation[];
   customer?: { id: string; full_name: string; phone: string | null } | null;
-  order?: { id: string; order_number: string; order_type: OrderType } | null;
+  order?: {
+    id: string;
+    order_number: string;
+    order_type: OrderType;
+    covers?: number | null;
+    waiter?: { id: string; full_name: string } | null;
+  } | null;
 }
 
 export interface PaymentRecord {
@@ -567,6 +610,7 @@ export interface Order {
   table_id: string | null;
   customer_id: string | null;
   assigned_waiter_id: string | null;
+  covers?: number;
   status: OrderStatus;
   payment_status: PaymentStatus;
   subtotal: number;

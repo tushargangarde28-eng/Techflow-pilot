@@ -8,10 +8,13 @@ import {
   CheckCircle2,
   CloudOff,
   CreditCard,
+  Eye,
+  FileDown,
   Plus,
   Printer,
   Radio,
   ReceiptText,
+  RotateCcw,
   Smartphone,
   Split,
   Trash2,
@@ -35,6 +38,9 @@ import type { BillScope, Invoice, PaymentMethod } from '@/types/pos';
 import { cn, formatDateTime, formatINR } from '@/lib/utils';
 import { MenuItemPicker } from '@/components/orders/MenuItemPicker';
 import { stagedMapToInputs } from '@/utils/orderUtils';
+import { downloadThermalReceiptPdf } from '@/utils/receiptPdf';
+import { isNativeBluetoothSupported } from '@/services/printerService';
+import { executeDirectBillPrint } from '@/utils/receiptPrint';
 import { ReceiptPreviewModal } from '@/components/billing/ReceiptPreviewModal';
 import { PrinterSettingsModal } from '@/components/billing/PrinterSettingsModal';
 import { MobileBillingView } from '@/components/billing/MobileBillingView';
@@ -91,6 +97,7 @@ export function BillingPage() {
 
   // Receipt preview & Cancel/Refund modal
   const [previewInvoice, setPreviewInvoice] = useState<Invoice | null>(null);
+  const [previewMode, setPreviewMode] = useState<'preview' | 'reprint'>('preview');
   const [historyFilter, setHistoryFilter] = useState<'all' | 'paid' | 'pending' | 'cancelled'>('all');
   const [feedback, setFeedback] = useState<{ type: 'ok' | 'err'; msg: string } | null>(null);
 
@@ -148,14 +155,19 @@ export function BillingPage() {
     });
   }, [unbilledItems, billScope, splitMode, selectedItemIds]);
 
+  const gstEnabled = settings?.gst_enabled ?? true;
+  const discountEnabled = settings?.discount_enabled ?? true;
+
   const previewTotals = useMemo(() => {
     const sub = scopedItems.reduce((s, it) => s + Number(it.line_subtotal), 0);
-    const tax = scopedItems.reduce((s, it) => s + Number(it.line_tax), 0);
-    const gross = scopedItems.reduce((s, it) => s + Number(it.line_total), 0);
-    const disc = Math.max(0, Number(discountInput) || 0);
-    const finalTotal = Math.max(0, gross - disc);
-    return { sub, tax, gross, disc, finalTotal };
-  }, [scopedItems, discountInput]);
+    const tax = gstEnabled ? scopedItems.reduce((s, it) => s + Number(it.line_tax), 0) : 0;
+    const gross = gstEnabled ? scopedItems.reduce((s, it) => s + Number(it.line_total), 0) : sub;
+    const disc = discountEnabled ? Math.max(0, Number(discountInput) || 0) : 0;
+    const svcPct = Math.max(0, Number(settings?.service_charge_percent ?? 0));
+    const serviceCharge = svcPct > 0 ? Math.round(Math.max(0, sub - disc) * (svcPct / 100) * 100) / 100 : 0;
+    const finalTotal = Math.max(0, gross - disc + serviceCharge);
+    return { sub, tax, gross, disc, serviceCharge, finalTotal };
+  }, [scopedItems, discountInput, gstEnabled, discountEnabled, settings?.service_charge_percent]);
 
   const pendingInvoices = useMemo(
     () => invoices.filter((inv) => inv.status === 'issued' || inv.status === 'partially_paid'),
@@ -226,8 +238,8 @@ export function BillingPage() {
         businessId,
         orderId: ord.id,
         billScope,
-        discountAmount: Number(discountInput) || 0,
-        discountReason,
+        discountAmount: discountEnabled ? Number(discountInput) || 0 : 0,
+        discountReason: discountEnabled ? discountReason : undefined,
         customerName,
         customerPhone,
         idempotencyKey: billIdempotencyKey,
@@ -264,10 +276,12 @@ export function BillingPage() {
           ? 'Duplicate submission safely prevented — existing payment retained.'
           : `Payment recorded for ${res.invoice.invoice_number}.`,
       });
-      // Fetch hydrated invoices to preview receipt with items
+      // Fetch hydrated invoice and open thermal receipt preview directly
       const fresh = await fetchInvoices(businessId!);
       const hydrated = fresh.find((i) => i.id === res.invoice.id);
-      if (hydrated) setPreviewInvoice(hydrated);
+      if (hydrated) {
+        openPreview(hydrated, (hydrated.print_count ?? 0) > 0 ? 'reprint' : 'preview');
+      }
     },
     onError: (e) => {
       setFeedback({ type: 'err', msg: e instanceof Error ? e.message : 'Payment failed' });
@@ -324,6 +338,62 @@ export function BillingPage() {
     });
   };
 
+  const handleDirectPrint = async (inv: Invoice, asReprint?: boolean) => {
+    setFeedback(null);
+    const width: 58 | 80 = inv.business_snapshot?.paper_width_mm === 58 ? 58 : 80;
+    const isReprint = asReprint ?? (inv.print_count ?? 0) > 0;
+    try {
+      const res = await executeDirectBillPrint({
+        invoice: inv,
+        paperWidthMm: width,
+        isReprint,
+        useBluetoothIfAvailable: isNativeBluetoothSupported(),
+        onPrinted: (updated) => {
+          invalidateAll();
+          if (updated && previewInvoice?.id === updated.id) {
+            setPreviewInvoice((prev) => (prev ? { ...prev, ...updated } : prev));
+          }
+        },
+      });
+      setFeedback({
+        type: 'ok',
+        msg:
+          res.mode === 'bluetooth'
+            ? `${isReprint ? 'Reprint' : 'Receipt'} sent to Bluetooth thermal printer for ${inv.invoice_number}.`
+            : `${isReprint ? 'Reprint' : 'Print'} dialog opened for ${inv.invoice_number}.`,
+      });
+    } catch (e) {
+      setFeedback({
+        type: 'err',
+        msg: e instanceof Error ? e.message : 'Unable to print bill',
+      });
+    }
+  };
+
+  const handleDownloadBillPdf = async (inv: Invoice) => {
+    setFeedback(null);
+    const width: 58 | 80 = inv.business_snapshot?.paper_width_mm === 58 ? 58 : 80;
+    try {
+      await downloadThermalReceiptPdf(inv, width, {
+        isReprint: (inv.print_count ?? 0) > 0,
+      });
+      setFeedback({
+        type: 'ok',
+        msg: `Downloaded ${width}mm PDF for bill ${inv.invoice_number}.`,
+      });
+    } catch (e) {
+      setFeedback({
+        type: 'err',
+        msg: e instanceof Error ? e.message : 'Unable to export bill PDF',
+      });
+    }
+  };
+
+  const openPreview = (inv: Invoice, mode: 'preview' | 'reprint' = 'preview') => {
+    setPreviewMode(mode);
+    setPreviewInvoice(inv);
+  };
+
   const walkInStagedCount = useMemo(
     () => Object.values(walkInStaged).reduce((s, q) => s + q, 0),
     [walkInStaged]
@@ -335,10 +405,10 @@ export function BillingPage() {
       const m = map.get(id);
       if (!m || qty <= 0) return s;
       const lineSub = m.selling_price * qty;
-      const tax = settings?.prices_include_tax ? 0 : lineSub * (m.tax_percent / 100);
+      const tax = !gstEnabled || settings?.prices_include_tax ? 0 : lineSub * (m.tax_percent / 100);
       return s + lineSub + tax;
     }, 0);
-  }, [menuQuery.data?.items, settings?.prices_include_tax, walkInStaged]);
+  }, [menuQuery.data?.items, gstEnabled, settings?.prices_include_tax, walkInStaged]);
 
   return (
     <>
@@ -376,7 +446,7 @@ export function BillingPage() {
           unbilledItems={unbilledItems}
           scopedItems={scopedItems}
           previewTotals={previewTotals}
-          canDiscount={hasPermission('billing.apply_discount')}
+          canDiscount={discountEnabled && hasPermission('billing.apply_discount')}
           discountInput={discountInput}
           setDiscountInput={setDiscountInput}
           customerName={customerName}
@@ -391,8 +461,8 @@ export function BillingPage() {
               businessId: businessId!,
               orderId: selectedOrder.id,
               billScope,
-              discountAmount: Number(discountInput) || 0,
-              discountReason,
+              discountAmount: discountEnabled ? Number(discountInput) || 0 : 0,
+              discountReason: discountEnabled ? discountReason : undefined,
               customerName,
               customerPhone,
               orderItemIds: null,
@@ -406,7 +476,10 @@ export function BillingPage() {
           canReprint={hasPermission('billing.reprint')}
           isOwner={isOwner}
           onOpenPayment={openPaymentModal}
-          onPreviewReceipt={setPreviewInvoice}
+          onPreviewReceipt={(inv) => openPreview(inv, 'preview')}
+          onPrintBill={(inv) => handleDirectPrint(inv, false)}
+          onReprintBill={(inv) => handleDirectPrint(inv, true)}
+          onDownloadPdf={handleDownloadBillPdf}
           onDeleteBill={handleOwnerDeleteBill}
           onOpenPrinterSetup={() => setPrinterModalOpen(true)}
           feedback={feedback}
@@ -712,7 +785,7 @@ export function BillingPage() {
                     </div>
                   </div>
 
-                  {hasPermission('billing.apply_discount') && (
+                  {discountEnabled && hasPermission('billing.apply_discount') && (
                     <div className="grid gap-3 sm:grid-cols-2">
                       <div className="space-y-1">
                         <Label>Discount (₹)</Label>
@@ -744,14 +817,24 @@ export function BillingPage() {
                           <span>Subtotal</span>
                           <span>{formatINR(previewTotals.sub)}</span>
                         </div>
-                        <div className="flex justify-between text-xs text-muted-foreground tabular-nums">
-                          <span>Tax (CGST + SGST)</span>
-                          <span>{formatINR(previewTotals.tax)}</span>
-                        </div>
+                        {gstEnabled && (
+                          <div className="flex justify-between text-xs text-muted-foreground tabular-nums">
+                            <span>Tax (CGST + SGST)</span>
+                            <span>{formatINR(previewTotals.tax)}</span>
+                          </div>
+                        )}
                         {previewTotals.disc > 0 && (
                           <div className="flex justify-between text-xs text-destructive tabular-nums">
                             <span>Discount</span>
                             <span>-{formatINR(previewTotals.disc)}</span>
+                          </div>
+                        )}
+                        {previewTotals.serviceCharge > 0 && (
+                          <div className="flex justify-between text-xs text-muted-foreground tabular-nums">
+                            <span>
+                              Service Charge ({Number(settings?.service_charge_percent ?? 0)}%)
+                            </span>
+                            <span>{formatINR(previewTotals.serviceCharge)}</span>
                           </div>
                         )}
                       </>
@@ -761,7 +844,12 @@ export function BillingPage() {
                       <span className="text-sm font-semibold">Final Payable</span>
                       <span className="text-2xl font-bold text-primary tabular-nums">
                         {walkInMode
-                          ? formatINR(Math.max(0, walkInEstTotal - (Number(discountInput) || 0)))
+                          ? formatINR(
+                              Math.max(
+                                0,
+                                walkInEstTotal - (discountEnabled ? Number(discountInput) || 0 : 0)
+                              )
+                            )
                           : formatINR(previewTotals.finalTotal)}
                       </span>
                     </div>
@@ -786,8 +874,8 @@ export function BillingPage() {
                           businessId: businessId!,
                           orderId: selectedOrder.id,
                           billScope,
-                          discountAmount: Number(discountInput) || 0,
-                          discountReason,
+                          discountAmount: discountEnabled ? Number(discountInput) || 0 : 0,
+                          discountReason: discountEnabled ? discountReason : undefined,
                           customerName,
                           customerPhone,
                           orderItemIds: splitMode ? scopedItems.map((i) => i.id) : null,
@@ -853,15 +941,30 @@ export function BillingPage() {
                     </div>
                   </div>
 
-                  <div className="flex gap-2">
+                  <div className="flex flex-wrap gap-2">
                     <Button
                       size="sm"
                       variant="outline"
-                      className="flex-1"
-                      onClick={() => setPreviewInvoice(inv)}
+                      onClick={() => openPreview(inv, 'preview')}
+                    >
+                      <Eye className="h-4 w-4" />
+                      Preview
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => handleDownloadBillPdf(inv)}
+                    >
+                      <FileDown className="h-4 w-4" />
+                      PDF
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => handleDirectPrint(inv)}
                     >
                       <Printer className="h-4 w-4" />
-                      Receipt
+                      {(inv.print_count ?? 0) > 0 ? 'Reprint' : 'Print'}
                     </Button>
                     {hasPermission('billing.accept_payment') && (
                       <Button
@@ -960,11 +1063,44 @@ export function BillingPage() {
                       )}
                     </div>
 
-                    {hasPermission('billing.reprint') && (
-                      <Button size="sm" variant="outline" onClick={() => setPreviewInvoice(inv)}>
-                        <Printer className="h-4 w-4" />
-                        Print
-                      </Button>
+                    {inv.status !== 'cancelled' && (
+                      <>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => openPreview(inv, (inv.print_count ?? 0) > 0 ? 'reprint' : 'preview')}
+                        >
+                          <Eye className="h-4 w-4" />
+                          Preview
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => handleDownloadBillPdf(inv)}
+                        >
+                          <FileDown className="h-4 w-4" />
+                          PDF
+                        </Button>
+                        {hasPermission('billing.reprint') && (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => handleDirectPrint(inv)}
+                          >
+                            {(inv.print_count ?? 0) > 0 ? (
+                              <>
+                                <RotateCcw className="h-4 w-4" />
+                                Reprint
+                              </>
+                            ) : (
+                              <>
+                                <Printer className="h-4 w-4" />
+                                Print
+                              </>
+                            )}
+                          </Button>
+                        )}
+                      </>
                     )}
 
                     {hasPermission('billing.cancel_or_refund') &&
@@ -1107,6 +1243,13 @@ export function BillingPage() {
         open={Boolean(previewInvoice)}
         onOpenChange={(o) => !o && setPreviewInvoice(null)}
         invoice={previewInvoice}
+        initialMode={previewMode}
+        onPrinted={(updated) => {
+          invalidateAll();
+          if (updated && previewInvoice?.id === updated.id) {
+            setPreviewInvoice((prev) => (prev ? { ...prev, ...updated } : prev));
+          }
+        }}
       />
 
       {/* BLUETOOTH THERMAL PRINTER SETUP */}

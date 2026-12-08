@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -27,7 +27,9 @@ import {
   updateStaffMember,
 } from '@/services/authService';
 import { uploadBusinessLogo } from '@/services/superAdminService';
-import type { AppRole } from '@/types/pos';
+import type { AppRole, Invoice, InvoiceTemplateConfig } from '@/types/pos';
+import { DEFAULT_INVOICE_TEMPLATE, resolveInvoiceTemplate } from '@/utils/receiptFormatter';
+import { ThermalReceiptView } from '@/components/billing/ThermalReceiptView';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -183,11 +185,20 @@ export function SettingsPage() {
     invoice_prefix_combined: settings?.invoice_prefix_combined ?? 'RP',
     default_food_tax_percent: String(settings?.default_food_tax_percent ?? 5),
     default_liquor_tax_percent: String(settings?.default_liquor_tax_percent ?? 0),
+    gst_enabled: settings?.gst_enabled ?? true,
+    discount_enabled: settings?.discount_enabled ?? true,
+    service_charge_percent: String(settings?.service_charge_percent ?? 0),
     prices_include_tax: settings?.prices_include_tax ?? false,
     allow_combined_food_liquor_bill: settings?.allow_combined_food_liquor_bill ?? true,
     receipt_paper_width_mm: settings?.receipt_paper_width_mm ?? 80,
     receipt_footer_note: settings?.receipt_footer_note ?? '',
+    upi_id: settings?.upi_id ?? '',
+    upi_payee_name: settings?.upi_payee_name ?? '',
+    upi_qr_url: settings?.upi_qr_url ?? '',
   });
+  const [tplForm, setTplForm] = useState<Required<InvoiceTemplateConfig>>(() =>
+    resolveInvoiceTemplate(settings?.invoice_template)
+  );
   const [savingBiz, setSavingBiz] = useState(false);
   const [uploadingLogo, setUploadingLogo] = useState(false);
 
@@ -212,11 +223,18 @@ export function SettingsPage() {
       invoice_prefix_combined: settings?.invoice_prefix_combined ?? 'RP',
       default_food_tax_percent: String(settings?.default_food_tax_percent ?? 5),
       default_liquor_tax_percent: String(settings?.default_liquor_tax_percent ?? 0),
+      gst_enabled: settings?.gst_enabled ?? true,
+      discount_enabled: settings?.discount_enabled ?? true,
+      service_charge_percent: String(settings?.service_charge_percent ?? 0),
       prices_include_tax: settings?.prices_include_tax ?? false,
       allow_combined_food_liquor_bill: settings?.allow_combined_food_liquor_bill ?? true,
       receipt_paper_width_mm: settings?.receipt_paper_width_mm ?? 80,
       receipt_footer_note: settings?.receipt_footer_note ?? '',
+      upi_id: settings?.upi_id ?? '',
+      upi_payee_name: settings?.upi_payee_name ?? '',
+      upi_qr_url: settings?.upi_qr_url ?? '',
     });
+    setTplForm(resolveInvoiceTemplate(settings?.invoice_template));
   }, [business, settings]);
 
   const handleOwnerLogoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -263,12 +281,19 @@ export function SettingsPage() {
         invoice_prefix_food: bizForm.invoice_prefix_food,
         invoice_prefix_liquor: bizForm.invoice_prefix_liquor,
         invoice_prefix_combined: bizForm.invoice_prefix_combined,
-        default_food_tax_percent: Number(bizForm.default_food_tax_percent) || 0,
-        default_liquor_tax_percent: Number(bizForm.default_liquor_tax_percent) || 0,
+        default_food_tax_percent: bizForm.gst_enabled ? Number(bizForm.default_food_tax_percent) || 0 : 0,
+        default_liquor_tax_percent: bizForm.gst_enabled ? Number(bizForm.default_liquor_tax_percent) || 0 : 0,
+        gst_enabled: bizForm.gst_enabled,
+        discount_enabled: bizForm.discount_enabled,
+        service_charge_percent: Math.max(0, Number(bizForm.service_charge_percent) || 0),
         prices_include_tax: bizForm.prices_include_tax,
         allow_combined_food_liquor_bill: bizForm.allow_combined_food_liquor_bill,
         receipt_paper_width_mm: bizForm.receipt_paper_width_mm as 58 | 80,
         receipt_footer_note: bizForm.receipt_footer_note || null,
+        upi_id: bizForm.upi_id.trim() || null,
+        upi_payee_name: bizForm.upi_payee_name.trim() || null,
+        upi_qr_url: bizForm.upi_qr_url.trim() || null,
+        invoice_template: tplForm,
       });
       queryClient.invalidateQueries({ queryKey: AUTH_CONTEXT_QUERY_KEY });
       setFeedback({ type: 'ok', msg: 'Business details and POS billing settings saved.' });
@@ -281,6 +306,148 @@ export function SettingsPage() {
       setSavingBiz(false);
     }
   };
+
+  const samplePreviewInvoice: Invoice = useMemo(
+    () => ({
+      id: 'settings-preview',
+      business_id: businessId ?? 'preview',
+      order_id: 'preview-order',
+      customer_id: null,
+      invoice_number: `${bizForm.invoice_prefix_combined || 'RP'}-0042`,
+      bill_scope: 'combined',
+      status: 'paid',
+      subtotal: 405,
+      discount_amount: 0,
+      discount_reason: null,
+      tax_amount:
+        Number(bizForm.default_food_tax_percent) > 0
+          ? Number(((405 * Number(bizForm.default_food_tax_percent)) / 100).toFixed(2))
+          : 0,
+      service_charge_amount:
+        Number(bizForm.service_charge_percent) > 0
+          ? Number(((405 * Number(bizForm.service_charge_percent)) / 100).toFixed(2))
+          : 0,
+      total_amount: Number(
+        (
+          405 +
+          (Number(bizForm.default_food_tax_percent) > 0
+            ? (405 * Number(bizForm.default_food_tax_percent)) / 100
+            : 0) +
+          (Number(bizForm.service_charge_percent) > 0
+            ? (405 * Number(bizForm.service_charge_percent)) / 100
+            : 0)
+        ).toFixed(2)
+      ),
+      paid_amount: Number(
+        (
+          405 +
+          (Number(bizForm.default_food_tax_percent) > 0
+            ? (405 * Number(bizForm.default_food_tax_percent)) / 100
+            : 0) +
+          (Number(bizForm.service_charge_percent) > 0
+            ? (405 * Number(bizForm.service_charge_percent)) / 100
+            : 0)
+        ).toFixed(2)
+      ),
+      balance_amount: 0,
+      table_number_snapshot: '1',
+      covers_snapshot: 2,
+      waiter_name_snapshot: 'TANHAJI',
+      order_type_snapshot: 'dine_in',
+      business_snapshot: {
+        name: bizForm.name || 'HOTEL POS',
+        legal_name: bizForm.legal_name || null,
+        logo_url: bizForm.logo_url || null,
+        address_line: bizForm.address_line,
+        village_city: bizForm.village_city,
+        district: bizForm.district,
+        state: bizForm.state,
+        pincode: bizForm.pincode || null,
+        phone: bizForm.phone || null,
+        gstin: bizForm.gstin || null,
+        fssai_license: bizForm.fssai_license || null,
+        excise_license: bizForm.excise_license || null,
+        paper_width_mm: bizForm.receipt_paper_width_mm as 58 | 80,
+        upi_id: bizForm.upi_id || null,
+        upi_payee_name: bizForm.upi_payee_name || bizForm.name || null,
+        upi_qr_url: bizForm.upi_qr_url || null,
+        footer_note: bizForm.receipt_footer_note || null,
+        invoice_template: tplForm,
+      },
+      issued_at: new Date().toISOString(),
+      issued_by: 'owner',
+      cancelled_at: null,
+      cancellation_reason: null,
+      invoice_items: [
+        {
+          id: 'p1',
+          invoice_id: 'settings-preview',
+          order_item_id: null,
+          menu_item_id: 'm1',
+          item_name_snapshot: 'Mineral Water',
+          billing_category: 'food',
+          unit_snapshot: 'btl',
+          unit_price: 20,
+          cost_price_snapshot: null,
+          tax_percent: 0,
+          quantity: 1,
+          line_subtotal: 20,
+          line_tax: 0,
+          line_total: 20,
+        },
+        {
+          id: 'p2',
+          invoice_id: 'settings-preview',
+          order_item_id: null,
+          menu_item_id: 'm2',
+          item_name_snapshot: 'Lasooni Methi',
+          billing_category: 'food',
+          notes_snapshot: 'Medium spicy',
+          unit_snapshot: 'plate',
+          unit_price: 160,
+          cost_price_snapshot: null,
+          tax_percent: 0,
+          quantity: 1,
+          line_subtotal: 160,
+          line_tax: 0,
+          line_total: 160,
+        },
+        {
+          id: 'p3',
+          invoice_id: 'settings-preview',
+          order_item_id: null,
+          menu_item_id: 'm3',
+          item_name_snapshot: 'Roti',
+          billing_category: 'food',
+          unit_snapshot: 'pc',
+          unit_price: 17,
+          cost_price_snapshot: null,
+          tax_percent: 0,
+          quantity: 5,
+          line_subtotal: 85,
+          line_tax: 0,
+          line_total: 85,
+        },
+        {
+          id: 'p4',
+          invoice_id: 'settings-preview',
+          order_item_id: null,
+          menu_item_id: 'm4',
+          item_name_snapshot: 'Jeera Rice Half',
+          billing_category: 'food',
+          unit_snapshot: 'plate',
+          unit_price: 70,
+          cost_price_snapshot: null,
+          tax_percent: 0,
+          quantity: 2,
+          line_subtotal: 140,
+          line_tax: 0,
+          line_total: 140,
+        },
+      ],
+    }),
+    [businessId, bizForm, tplForm]
+  );
 
   // Group role_permissions by permission_key
   const permissionMatrix = (() => {
@@ -744,6 +911,44 @@ export function SettingsPage() {
                   <option value="58">58mm Thermal</option>
                 </Select>
               </div>
+              <div className="space-y-1.5">
+                <Label>Service Charge (%)</Label>
+                <Input
+                  type="number"
+                  step="0.01"
+                  min="0"
+                  max="100"
+                  value={bizForm.service_charge_percent}
+                  onChange={(e) =>
+                    setBizForm({ ...bizForm, service_charge_percent: e.target.value })
+                  }
+                  placeholder="0"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label>UPI ID (for Receipt Payment QR)</Label>
+                <Input
+                  value={bizForm.upi_id}
+                  onChange={(e) => setBizForm({ ...bizForm, upi_id: e.target.value })}
+                  placeholder="hotel@okaxis"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label>UPI Payee Name (Optional)</Label>
+                <Input
+                  value={bizForm.upi_payee_name}
+                  onChange={(e) => setBizForm({ ...bizForm, upi_payee_name: e.target.value })}
+                  placeholder={bizForm.name || 'Hotel Name'}
+                />
+              </div>
+              <div className="space-y-1.5 sm:col-span-3">
+                <Label>Custom Static UPI QR Image URL (Optional — auto-generated from UPI ID if blank)</Label>
+                <Input
+                  value={bizForm.upi_qr_url}
+                  onChange={(e) => setBizForm({ ...bizForm, upi_qr_url: e.target.value })}
+                  placeholder="https://... (optional)"
+                />
+              </div>
               <div className="flex items-center justify-between rounded-xl border p-3 sm:col-span-3">
                 <div>
                   <p className="text-sm font-medium">Allow Combined Food + Liquor Bills</p>
@@ -758,13 +963,97 @@ export function SettingsPage() {
                   }
                 />
               </div>
+              <div className="space-y-1.5 sm:col-span-2">
+                <Label>Thank You Greeting</Label>
+                <Input
+                  value={tplForm.thank_you_text}
+                  onChange={(e) =>
+                    setTplForm((prev) => ({ ...prev, thank_you_text: e.target.value }))
+                  }
+                  placeholder="THANK YOU! VISIT AGAIN!"
+                />
+              </div>
+              <div className="space-y-1.5 sm:col-span-1">
+                <Label>Tax Label Mode</Label>
+                <Select
+                  value={tplForm.tax_label_mode}
+                  onChange={(e) =>
+                    setTplForm((prev) => ({
+                      ...prev,
+                      tax_label_mode: e.target.value === 'gst_single' ? 'gst_single' : 'cgst_sgst',
+                    }))
+                  }
+                >
+                  <option value="cgst_sgst">CGST + SGST</option>
+                  <option value="gst_single">Single GST</option>
+                </Select>
+              </div>
               <div className="space-y-1.5 sm:col-span-3">
-                <Label>Receipt Footer Note</Label>
+                <Label>Receipt Footer Message (Optional)</Label>
                 <Input
                   value={bizForm.receipt_footer_note}
                   onChange={(e) => setBizForm({ ...bizForm, receipt_footer_note: e.target.value })}
+                  placeholder="Optional custom note below THANK YOU"
                 />
               </div>
+
+              {/* Thermal Receipt Visibility Controls */}
+              <div className="sm:col-span-3 border-t pt-4">
+                <p className="mb-2.5 text-sm font-semibold">Thermal Receipt Fields</p>
+                <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+                  {[
+                    { key: 'show_logo' as const, label: 'Show Restaurant Logo' },
+                    { key: 'show_waiter' as const, label: 'Show Waiter Name' },
+                    { key: 'show_table_or_order' as const, label: 'Show Table / Order No.' },
+                    { key: 'show_covers' as const, label: 'Show Number of Covers' },
+                    { key: 'show_gstin' as const, label: 'Show GSTIN Header' },
+                    { key: 'show_tax_breakdown' as const, label: 'Show GST Breakdown' },
+                    { key: 'show_qr_code' as const, label: 'Show UPI Payment QR' },
+                    { key: 'show_footer_note' as const, label: 'Show Footer Message' },
+                    { key: 'show_item_notes' as const, label: 'Show Item Modifiers / Notes' },
+                  ].map((item) => (
+                    <div
+                      key={item.key}
+                      className="flex items-center justify-between rounded-xl border px-3 py-2 text-xs font-medium"
+                    >
+                      <span>{item.label}</span>
+                      <Switch
+                        checked={Boolean(tplForm[item.key])}
+                        onCheckedChange={(v) =>
+                          setTplForm((prev) => ({ ...prev, [item.key]: v }))
+                        }
+                      />
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <div className="flex items-center justify-between">
+                <div>
+                  <CardTitle>Thermal Receipt Preview ({bizForm.receipt_paper_width_mm}mm)</CardTitle>
+                  <CardDescription>
+                    Live black-and-white receipt preview reflecting your current settings.
+                  </CardDescription>
+                </div>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => setTplForm(DEFAULT_INVOICE_TEMPLATE)}
+                >
+                  Reset Layout Defaults
+                </Button>
+              </div>
+            </CardHeader>
+            <CardContent className="flex justify-center overflow-x-auto rounded-xl bg-slate-100 p-4 dark:bg-slate-900">
+              <ThermalReceiptView
+                invoice={samplePreviewInvoice}
+                paperWidthMm={(bizForm.receipt_paper_width_mm as 58 | 80) || 80}
+              />
             </CardContent>
           </Card>
 

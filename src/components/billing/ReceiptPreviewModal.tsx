@@ -1,12 +1,12 @@
-import { useState } from 'react';
-import { Bluetooth, Download, Printer, Share2 } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { Bluetooth, Eye, FileDown, Printer, RotateCcw, Share2 } from 'lucide-react';
 import type { Invoice } from '@/types/pos';
-import { buildPrintableInvoiceHtml, buildThermalReceiptText } from '@/utils/receiptFormatter';
-import {
-  isNativeBluetoothSupported,
-  printInvoiceToBluetooth,
-} from '@/services/printerService';
+import { buildThermalReceiptText } from '@/utils/receiptFormatter';
+import { downloadThermalReceiptPdf } from '@/utils/receiptPdf';
+import { executeDirectBillPrint } from '@/utils/receiptPrint';
+import { isNativeBluetoothSupported } from '@/services/printerService';
 import { cn, formatINR } from '@/lib/utils';
+import { ThermalReceiptView } from '@/components/billing/ThermalReceiptView';
 import {
   Dialog,
   DialogContent,
@@ -21,27 +21,54 @@ export function ReceiptPreviewModal({
   open,
   onOpenChange,
   invoice,
+  initialMode = 'preview',
+  onPrinted,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   invoice: Invoice | null;
+  initialMode?: 'preview' | 'reprint';
+  onPrinted?: (updatedInvoice?: Invoice | null) => void;
 }) {
   const defaultWidth = invoice?.business_snapshot?.paper_width_mm === 58 ? 58 : 80;
   const [paperWidth, setPaperWidth] = useState<58 | 80>(defaultWidth);
+  const [forceReprintView, setForceReprintView] = useState(false);
   const [shareMsg, setShareMsg] = useState<string | null>(null);
   const [printingBt, setPrintingBt] = useState(false);
+  const [printingBrowser, setPrintingBrowser] = useState(false);
+  const [downloadingPdf, setDownloadingPdf] = useState(false);
   const nativeBt = isNativeBluetoothSupported();
+
+  useEffect(() => {
+    if (!invoice) return;
+    setPaperWidth(invoice.business_snapshot?.paper_width_mm === 58 ? 58 : 80);
+    setForceReprintView(initialMode === 'reprint' || (invoice.print_count ?? 0) > 0);
+    setShareMsg(null);
+  }, [invoice, initialMode]);
 
   if (!invoice) return null;
 
-  const receiptText = buildThermalReceiptText(invoice, paperWidth);
+  const isAlreadyPrinted = (invoice.print_count ?? 0) > 0;
+  const isReprintMode = forceReprintView || isAlreadyPrinted;
+  const receiptText = buildThermalReceiptText(invoice, paperWidth, { isReprint: isReprintMode });
 
   const handleBluetoothPrint = async () => {
     setShareMsg(null);
     setPrintingBt(true);
     try {
-      await printInvoiceToBluetooth(invoice);
-      setShareMsg('Sent ESC/POS receipt to paired Bluetooth thermal printer.');
+      await executeDirectBillPrint({
+        invoice,
+        paperWidthMm: paperWidth,
+        isReprint: isReprintMode,
+        useBluetoothIfAvailable: true,
+        onPrinted,
+      });
+      setForceReprintView(true);
+      setShareMsg(
+        isReprintMode
+          ? 'Reprint copy sent to paired Bluetooth thermal printer.'
+          : 'Original receipt sent to paired Bluetooth thermal printer.'
+      );
     } catch (err) {
       setShareMsg(err instanceof Error ? err.message : 'Bluetooth print failed.');
     } finally {
@@ -49,31 +76,56 @@ export function ReceiptPreviewModal({
     }
   };
 
-  const handlePrint = () => {
-    const html = buildPrintableInvoiceHtml(invoice, paperWidth);
-    const win = window.open('', '_blank', 'width=420,height=680');
-    if (!win) return;
-    win.document.open();
-    win.document.write(html);
-    win.document.close();
-    win.focus();
-    setTimeout(() => {
-      win.print();
-    }, 250);
+  const handlePrint = async (asReprint: boolean) => {
+    setShareMsg(null);
+    setPrintingBrowser(true);
+    try {
+      await executeDirectBillPrint({
+        invoice,
+        paperWidthMm: paperWidth,
+        isReprint: asReprint,
+        useBluetoothIfAvailable: false,
+        onPrinted,
+      });
+      setForceReprintView(true);
+      setShareMsg(
+        asReprint
+          ? 'Reprint dialog opened using saved original bill.'
+          : 'Print dialog opened. Next print will mark as REPRINT.'
+      );
+    } catch (err) {
+      setShareMsg(err instanceof Error ? err.message : 'Could not open print dialog.');
+    } finally {
+      setPrintingBrowser(false);
+    }
+  };
+
+  const handleDownloadPdf = async () => {
+    setShareMsg(null);
+    setDownloadingPdf(true);
+    try {
+      await downloadThermalReceiptPdf(invoice, paperWidth, { isReprint: isReprintMode });
+      setShareMsg(`Saved ${paperWidth}mm PDF for ${invoice.invoice_number}.`);
+    } catch (err) {
+      setShareMsg(err instanceof Error ? err.message : 'Failed to generate receipt PDF.');
+    } finally {
+      setDownloadingPdf(false);
+    }
   };
 
   const handleShare = async () => {
     setShareMsg(null);
-    const summary = `Invoice ${invoice.invoice_number} - ${invoice.business_snapshot?.name ?? 'Techflow Pilot POS'}\nTotal: ${formatINR(invoice.total_amount)}\nStatus: ${invoice.status.toUpperCase()}`;
+    const summary = `TAX INVOICE ${invoice.invoice_number} - ${
+      invoice.business_snapshot?.name ?? 'Restaurant POS'
+    }\nTotal: ${formatINR(invoice.total_amount)}\nStatus: ${invoice.status.toUpperCase()}`;
     if (navigator.share) {
       try {
         await navigator.share({
-          title: `Invoice ${invoice.invoice_number}`,
+          title: `Bill ${invoice.invoice_number}`,
           text: receiptText,
         });
         return;
       } catch {
-        // User cancelled share sheet
         return;
       }
     }
@@ -81,31 +133,35 @@ export function ReceiptPreviewModal({
       await navigator.clipboard.writeText(summary + '\n\n' + receiptText);
       setShareMsg('Receipt text copied to clipboard.');
     } catch {
-      setShareMsg('Sharing is not supported in this browser; use Print / Save PDF.');
+      setShareMsg('Sharing is not supported in this browser; use Print or Download PDF.');
     }
   };
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-lg" onClose={() => onOpenChange(false)}>
+      <DialogContent className="max-w-lg max-h-[92vh] overflow-y-auto" onClose={() => onOpenChange(false)}>
         <DialogHeader>
           <div className="flex flex-wrap items-center gap-2 pr-6">
-            <DialogTitle>Invoice {invoice.invoice_number}</DialogTitle>
+            <DialogTitle>Bill {invoice.invoice_number}</DialogTitle>
             <Badge variant="outline" className="uppercase">
               {invoice.bill_scope}
             </Badge>
             <Badge variant={invoice.status === 'paid' ? 'success' : 'warning'} className="uppercase">
               {invoice.status.replace('_', ' ')}
             </Badge>
+            {isReprintMode && (
+              <Badge variant="secondary" className="uppercase">
+                Reprint Copy
+              </Badge>
+            )}
           </div>
           <DialogDescription>
-            Thermal layout preview ({paperWidth}mm). Use Print / Save PDF on web or direct
-            Bluetooth ESC/POS thermal printing on Android.
+            {paperWidth}mm black-and-white thermal receipt preview. Saved bill snapshot cannot be altered on reprint.
           </DialogDescription>
         </DialogHeader>
 
-        {/* Paper width switcher */}
-        <div className="mb-3 flex items-center justify-between gap-2">
+        {/* Paper width & Copy controls */}
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <div className="inline-flex rounded-xl border bg-secondary/40 p-1">
             {([58, 80] as const).map((mm) => (
               <button
@@ -119,47 +175,49 @@ export function ReceiptPreviewModal({
                     : 'text-muted-foreground hover:text-foreground'
                 )}
               >
-                {mm}mm Thermal
+                {mm}mm Paper
               </button>
             ))}
           </div>
-          <span className="text-xs text-muted-foreground">
-            {paperWidth === 58 ? '32 cols' : '48 cols'}
-          </span>
+
+          <button
+            type="button"
+            onClick={() => setForceReprintView((v) => !v)}
+            className="inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-xs font-medium text-muted-foreground hover:bg-secondary"
+          >
+            <Eye className="h-3.5 w-3.5" />
+            {isReprintMode ? 'Showing REPRINT Copy' : 'Showing Original Copy'}
+          </button>
         </div>
 
-        {/* Receipt Paper Preview */}
-        <div className="flex flex-col items-center rounded-xl border bg-slate-100 p-3 dark:bg-slate-900">
-          {invoice.business_snapshot?.invoice_template?.show_logo &&
-            invoice.business_snapshot?.logo_url && (
-              <img
-                src={invoice.business_snapshot.logo_url}
-                alt={invoice.business_snapshot.name ?? 'Business Logo'}
-                className="mb-2 max-h-12 max-w-[120px] rounded bg-white p-1 object-contain"
-              />
-            )}
-          <pre
-            className={cn(
-              'overflow-x-auto rounded-lg border bg-white p-3 font-mono text-[11px] leading-snug text-slate-950 shadow-sm',
-              paperWidth === 58 ? 'w-[240px]' : 'w-[340px]'
-            )}
-          >
-            {receiptText}
-          </pre>
+        {/* Clean White Thermal Receipt Paper Preview */}
+        <div className="flex flex-col items-center overflow-x-auto rounded-xl border bg-slate-200/80 p-3 dark:bg-slate-900">
+          <ThermalReceiptView
+            invoice={invoice}
+            paperWidthMm={paperWidth}
+            isReprint={isReprintMode}
+          />
         </div>
 
         {shareMsg && (
           <p className="mt-2 text-center text-xs font-medium text-primary">{shareMsg}</p>
         )}
 
+        {/* Action Buttons: Print Bill / Reprint Bill / Download PDF / Bluetooth / Share */}
         <div className="mt-4 flex flex-wrap justify-end gap-2">
           <Button type="button" variant="outline" size="sm" onClick={handleShare}>
             <Share2 className="h-4 w-4" />
             Share
           </Button>
-          <Button type="button" variant="outline" size="sm" onClick={handlePrint}>
-            <Download className="h-4 w-4" />
-            Save PDF
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={downloadingPdf}
+            onClick={handleDownloadPdf}
+          >
+            <FileDown className="h-4 w-4" />
+            {downloadingPdf ? 'Generating...' : 'Download PDF'}
           </Button>
           {nativeBt && (
             <Button
@@ -170,13 +228,30 @@ export function ReceiptPreviewModal({
               onClick={handleBluetoothPrint}
             >
               <Bluetooth className="h-4 w-4" />
-              {printingBt ? 'Printing...' : 'Thermal BT'}
+              {printingBt ? 'Printing...' : isReprintMode ? 'BT Reprint' : 'BT Print'}
             </Button>
           )}
-          <Button type="button" size="sm" onClick={handlePrint}>
-            <Printer className="h-4 w-4" />
-            {nativeBt ? 'OS Print' : 'Print Receipt'}
-          </Button>
+          {!isAlreadyPrinted ? (
+            <Button
+              type="button"
+              size="sm"
+              disabled={printingBrowser}
+              onClick={() => handlePrint(false)}
+            >
+              <Printer className="h-4 w-4" />
+              {printingBrowser ? 'Opening...' : 'Print Bill'}
+            </Button>
+          ) : (
+            <Button
+              type="button"
+              size="sm"
+              disabled={printingBrowser}
+              onClick={() => handlePrint(true)}
+            >
+              <RotateCcw className="h-4 w-4" />
+              {printingBrowser ? 'Opening...' : 'Reprint Bill'}
+            </Button>
+          )}
         </div>
       </DialogContent>
     </Dialog>
