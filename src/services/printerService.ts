@@ -141,7 +141,10 @@ export async function printInvoiceToBluetooth(invoice: Invoice): Promise<void> {
   await writeEscPosBytes(cfg, bytes);
 }
 
-export async function printTestThermalReceipt(): Promise<void> {
+export async function printTestThermalReceipt(params?: {
+  businessName?: string;
+  locationLine?: string;
+}): Promise<void> {
   const cfg = await getSavedPrinterConfig();
   if (!cfg) {
     throw new Error('No Bluetooth thermal printer configured.');
@@ -149,8 +152,8 @@ export async function printTestThermalReceipt(): Promise<void> {
   const width = cfg.paperWidthMm === 58 ? 32 : 48;
   const line = '-'.repeat(width);
   const text = [
-    'HOTEL NEW ONKAR POS',
-    'Nimgaon Gangarda, Ahilyanagar',
+    (params?.businessName || 'TECHFLOW PILOT POS').toUpperCase(),
+    params?.locationLine || 'Thermal Printer Test',
     line,
     `Printer: ${cfg.name}`,
     `Paper: ${cfg.paperWidthMm}mm (${width} cols)`,

@@ -64,7 +64,7 @@ export function ReceiptPreviewModal({
 
   const handleShare = async () => {
     setShareMsg(null);
-    const summary = `Invoice ${invoice.invoice_number} - ${invoice.business_snapshot?.name ?? 'Hotel New Onkar'}\nTotal: ${formatINR(invoice.total_amount)}\nStatus: ${invoice.status.toUpperCase()}`;
+    const summary = `Invoice ${invoice.invoice_number} - ${invoice.business_snapshot?.name ?? 'Techflow Pilot POS'}\nTotal: ${formatINR(invoice.total_amount)}\nStatus: ${invoice.status.toUpperCase()}`;
     if (navigator.share) {
       try {
         await navigator.share({
@@ -99,7 +99,8 @@ export function ReceiptPreviewModal({
             </Badge>
           </div>
           <DialogDescription>
-            Thermal layout preview ({paperWidth}mm). Use Print / Save PDF on web; direct Bluetooth thermal ESC/POS printing activates in Phase 6.
+            Thermal layout preview ({paperWidth}mm). Use Print / Save PDF on web or direct
+            Bluetooth ESC/POS thermal printing on Android.
           </DialogDescription>
         </DialogHeader>
 
@@ -128,7 +129,15 @@ export function ReceiptPreviewModal({
         </div>
 
         {/* Receipt Paper Preview */}
-        <div className="flex justify-center rounded-xl border bg-slate-100 p-3 dark:bg-slate-900">
+        <div className="flex flex-col items-center rounded-xl border bg-slate-100 p-3 dark:bg-slate-900">
+          {invoice.business_snapshot?.invoice_template?.show_logo &&
+            invoice.business_snapshot?.logo_url && (
+              <img
+                src={invoice.business_snapshot.logo_url}
+                alt={invoice.business_snapshot.name ?? 'Business Logo'}
+                className="mb-2 max-h-12 max-w-[120px] rounded bg-white p-1 object-contain"
+              />
+            )}
           <pre
             className={cn(
               'overflow-x-auto rounded-lg border bg-white p-3 font-mono text-[11px] leading-snug text-slate-950 shadow-sm',

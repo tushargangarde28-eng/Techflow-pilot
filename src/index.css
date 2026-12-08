@@ -76,6 +76,7 @@
 
   * {
     @apply border-border;
+    -webkit-tap-highlight-color: transparent;
   }
 
   html,
@@ -83,6 +84,7 @@
     @apply bg-background text-foreground;
     font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
     overflow-x: hidden;
+    scroll-behavior: smooth;
   }
 }
 

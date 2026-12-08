@@ -1,6 +1,15 @@
 import { useState } from 'react';
 import { NavLink, Outlet, useNavigate } from 'react-router-dom';
-import { ChevronLeft, ChevronRight, LogOut, Moon, Sun, UserCheck } from 'lucide-react';
+import { useQueryClient } from '@tanstack/react-query';
+import {
+  ChevronLeft,
+  ChevronRight,
+  LogOut,
+  Moon,
+  ShieldCheck,
+  Sun,
+  UserCheck,
+} from 'lucide-react';
 import { PRIMARY_NAV_ITEMS } from '@/lib/navigation';
 import { cn } from '@/lib/utils';
 import { useAuthStore } from '@/stores/authStore';
@@ -9,14 +18,25 @@ import { signOutUser } from '@/services/authService';
 import { BrandMark, NetworkStatusPill, RoleBadge } from '@/components/common/BrandMark';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
+import { Select } from '@/components/ui/select';
 
 export function DesktopLayout() {
   const navigate = useNavigate();
-  const { context, getRole, hasPermission } = useAuthStore();
+  const queryClient = useQueryClient();
+  const { context, activeBusinessId, setActiveBusinessId, getRole, hasPermission, isPlatformAdmin } =
+    useAuthStore();
   const { theme, toggleTheme, sidebarCollapsed, toggleSidebar, isOnline } = useUiStore();
   const [signingOut, setSigningOut] = useState(false);
 
   const role = getRole();
+  const canOpenAdmin = isPlatformAdmin();
+  const memberships = context?.memberships ?? [];
+  const hasMultipleBusinesses = memberships.length > 1;
+
+  const handleSwitchBusiness = (nextId: string) => {
+    setActiveBusinessId(nextId);
+    queryClient.invalidateQueries();
+  };
   const visibleNav = PRIMARY_NAV_ITEMS.filter(
     (item) => !item.requiredPermission || hasPermission(item.requiredPermission)
   );
@@ -84,9 +104,9 @@ export function DesktopLayout() {
           })}
         </nav>
 
-        <div className="border-t p-3">
+        <div className="space-y-2 border-t p-3">
           {!sidebarCollapsed && context?.profile && (
-            <div className="mb-2.5 rounded-xl bg-secondary/60 p-3">
+            <div className="mb-1 rounded-xl bg-secondary/60 p-3">
               <div className="flex items-center justify-between gap-2">
                 <span className="truncate text-sm font-semibold">
                   {context.profile.full_name}
@@ -97,6 +117,17 @@ export function DesktopLayout() {
                 {context.membership?.display_title || context.profile.email}
               </p>
             </div>
+          )}
+          {canOpenAdmin && (
+            <Button
+              variant="secondary"
+              className={cn('w-full', sidebarCollapsed ? 'px-0 justify-center' : 'justify-start')}
+              onClick={() => navigate('/admin')}
+              title="Techflow Pilot Super Admin Console"
+            >
+              <ShieldCheck className="h-4 w-4 shrink-0 text-primary" />
+              {!sidebarCollapsed && <span>Super Admin</span>}
+            </Button>
           )}
           <Button
             variant="outline"
@@ -114,13 +145,30 @@ export function DesktopLayout() {
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="sticky top-0 z-30 flex h-16 items-center justify-between border-b bg-card/95 px-6 backdrop-blur">
           <div className="flex items-center gap-3">
-            <h1 className="text-base font-semibold text-foreground">
-              {context?.business?.name ?? 'Hotel New Onkar'}
-            </h1>
+            {hasMultipleBusinesses ? (
+              <Select
+                aria-label="Active Business Workspace"
+                className="h-9 max-w-[230px] text-sm font-semibold"
+                value={activeBusinessId ?? context?.business?.id ?? ''}
+                onChange={(e) => handleSwitchBusiness(e.target.value)}
+              >
+                {memberships.map((m) => (
+                  <option key={m.business_id} value={m.business_id}>
+                    {m.business_name} ({m.role})
+                  </option>
+                ))}
+              </Select>
+            ) : (
+              <h1 className="text-base font-semibold text-foreground">
+                {context?.business?.name ?? 'Techflow Pilot'}
+              </h1>
+            )}
             <span className="hidden text-xs text-muted-foreground sm:inline">
               {context?.business
-                ? `${context.business.village_city}, ${context.business.district}`
-                : 'Nimgaon Gangarda, Ahilyanagar'}
+                ? [context.business.village_city, context.business.district]
+                    .filter(Boolean)
+                    .join(', ')
+                : 'Run Your Restaurant Smarter'}
             </span>
           </div>
 
@@ -144,7 +192,7 @@ export function DesktopLayout() {
           </div>
         </header>
 
-        <main className="flex-1 p-6">
+        <main className="flex-1 p-4 md:p-6">
           <div className="mx-auto max-w-7xl">
             <Outlet />
           </div>

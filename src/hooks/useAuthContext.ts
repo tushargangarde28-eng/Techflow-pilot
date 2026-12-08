@@ -9,7 +9,8 @@ export const AUTH_CONTEXT_QUERY_KEY = ['auth', 'business-context'] as const;
 
 export function useAuthInitialization() {
   const queryClient = useQueryClient();
-  const { session, setSession, setContext, setInitialized, reset } = useAuthStore();
+  const { session, activeBusinessId, setSession, setContext, setInitialized, reset } =
+    useAuthStore();
   const { theme, setIsOnline } = useUiStore();
 
   // Sync initial theme class
@@ -66,8 +67,8 @@ export function useAuthInitialization() {
   }, [queryClient, reset, setContext, setInitialized, setSession]);
 
   const contextQuery = useQuery({
-    queryKey: [...AUTH_CONTEXT_QUERY_KEY, session?.user?.id],
-    queryFn: fetchMyBusinessContext,
+    queryKey: [...AUTH_CONTEXT_QUERY_KEY, session?.user?.id, activeBusinessId],
+    queryFn: () => fetchMyBusinessContext(activeBusinessId),
     enabled: isSupabaseConfigured && Boolean(session?.user?.id),
     staleTime: 60_000,
     retry: 1,
@@ -78,6 +79,14 @@ export function useAuthInitialization() {
       setContext(contextQuery.data);
     }
   }, [contextQuery.data, setContext]);
+
+  // Keep browser tab title reflecting active tenant business or Techflow Pilot platform
+  useEffect(() => {
+    const bizName = contextQuery.data?.business?.name;
+    document.title = bizName
+      ? `${bizName} – Techflow Pilot`
+      : 'Techflow Pilot – Run Your Restaurant Smarter';
+  }, [contextQuery.data?.business?.name]);
 
   return {
     session,

@@ -24,9 +24,14 @@ export async function signOutUser() {
   if (error) throw error;
 }
 
-export async function fetchMyBusinessContext(): Promise<BusinessContext | null> {
+export async function fetchMyBusinessContext(
+  selectedBusinessId?: string | null
+): Promise<BusinessContext | null> {
   const sb = requireSupabase();
-  const { data, error } = await sb.rpc('get_my_business_context');
+  const { data, error } = await sb.rpc(
+    'get_my_business_context',
+    selectedBusinessId ? { p_business_id: selectedBusinessId } : {}
+  );
   if (error) throw error;
   return (data as BusinessContext | null) ?? null;
 }
@@ -116,6 +121,8 @@ export async function updateBusinessDetails(
       Business,
       | 'name'
       | 'legal_name'
+      | 'business_type'
+      | 'logo_url'
       | 'address_line'
       | 'village_city'
       | 'district'

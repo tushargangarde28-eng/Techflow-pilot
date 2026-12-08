@@ -1,0 +1,30 @@
+{
+  "name": "Techflow Pilot",
+  "short_name": "Techflow Pilot",
+  "description": "Multi-Tenant Smart Restaurant & Bar POS Platform. Run Your Restaurant Smarter.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "theme_color": "#0F2942",
+  "background_color": "#F5F7FA",
+  "icons": [
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}

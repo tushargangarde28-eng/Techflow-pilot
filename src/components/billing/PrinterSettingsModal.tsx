@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Bluetooth, CheckCircle2, Printer, RefreshCw } from 'lucide-react';
 import type { BleDevice } from '@capacitor-community/bluetooth-le';
+import { useAuthStore } from '@/stores/authStore';
 import {
   getSavedPrinterConfig,
   isNativeBluetoothSupported,
@@ -74,11 +75,16 @@ export function PrinterSettingsModal({
     }
   };
 
+  const business = useAuthStore((s) => s.context?.business);
+
   const handleTestPrint = async () => {
     setBusy(true);
     setMsg(null);
     try {
-      await printTestThermalReceipt();
+      await printTestThermalReceipt({
+        businessName: business?.name,
+        locationLine: [business?.village_city, business?.district].filter(Boolean).join(', '),
+      });
       setMsg({ type: 'ok', text: 'Test receipt sent to thermal printer.' });
     } catch (err) {
       setMsg({ type: 'err', text: err instanceof Error ? err.message : 'Test print failed' });

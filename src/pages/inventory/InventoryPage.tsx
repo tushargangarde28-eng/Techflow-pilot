@@ -362,7 +362,7 @@ export function InventoryPage() {
       )}
 
       {/* Navigation Tabs */}
-      <div className="flex flex-wrap gap-2 border-b pb-3">
+      <div className="flex gap-2 overflow-x-auto no-scrollbar border-b pb-3">
         {(
           [
             { id: 'stock', label: `Stock Items (${items.length})`, icon: Package },
@@ -378,7 +378,7 @@ export function InventoryPage() {
               type="button"
               onClick={() => setTab(t.id)}
               className={cn(
-                'inline-flex items-center gap-2 rounded-xl px-3.5 py-2 text-xs font-semibold transition-colors',
+                'inline-flex shrink-0 items-center gap-2 rounded-xl px-3.5 py-2 text-xs font-semibold whitespace-nowrap transition-colors',
                 tab === t.id
                   ? 'bg-primary text-primary-foreground shadow-sm'
                   : 'border bg-card text-muted-foreground hover:bg-secondary hover:text-foreground'

@@ -1,9 +1,19 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { Building2, KeyRound, Plus, ShieldCheck, Trash2, UserPlus, Users } from 'lucide-react';
+import {
+  Building2,
+  CreditCard,
+  KeyRound,
+  Plus,
+  ShieldCheck,
+  Trash2,
+  Upload,
+  UserPlus,
+  Users,
+} from 'lucide-react';
 import { useAuthStore } from '@/stores/authStore';
 import { AUTH_CONTEXT_QUERY_KEY } from '@/hooks/useAuthContext';
 import {
@@ -16,6 +26,7 @@ import {
   updateRolePermission,
   updateStaffMember,
 } from '@/services/authService';
+import { uploadBusinessLogo } from '@/services/superAdminService';
 import type { AppRole } from '@/types/pos';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
@@ -33,7 +44,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 
-type SettingsTab = 'staff' | 'permissions' | 'business';
+type SettingsTab = 'staff' | 'permissions' | 'business' | 'subscription';
 
 const newStaffSchema = z.object({
   fullName: z.string().trim().min(2, 'Full name is required'),
@@ -154,16 +165,22 @@ export function SettingsPage() {
 
   // Business & Tax form state
   const [bizForm, setBizForm] = useState({
-    name: business?.name ?? 'Hotel New Onkar',
+    name: business?.name ?? '',
     legal_name: business?.legal_name ?? '',
+    logo_url: business?.logo_url ?? '',
     address_line: business?.address_line ?? '',
+    village_city: business?.village_city ?? '',
+    district: business?.district ?? '',
+    state: business?.state ?? '',
+    pincode: business?.pincode ?? '',
     phone: business?.phone ?? '',
+    email: business?.email ?? '',
     gstin: business?.gstin ?? '',
     fssai_license: business?.fssai_license ?? '',
     excise_license: business?.excise_license ?? '',
-    invoice_prefix_food: settings?.invoice_prefix_food ?? 'HNO-F',
-    invoice_prefix_liquor: settings?.invoice_prefix_liquor ?? 'HNO-L',
-    invoice_prefix_combined: settings?.invoice_prefix_combined ?? 'HNO',
+    invoice_prefix_food: settings?.invoice_prefix_food ?? 'RP-F',
+    invoice_prefix_liquor: settings?.invoice_prefix_liquor ?? 'RP-L',
+    invoice_prefix_combined: settings?.invoice_prefix_combined ?? 'RP',
     default_food_tax_percent: String(settings?.default_food_tax_percent ?? 5),
     default_liquor_tax_percent: String(settings?.default_liquor_tax_percent ?? 0),
     prices_include_tax: settings?.prices_include_tax ?? false,
@@ -172,6 +189,54 @@ export function SettingsPage() {
     receipt_footer_note: settings?.receipt_footer_note ?? '',
   });
   const [savingBiz, setSavingBiz] = useState(false);
+  const [uploadingLogo, setUploadingLogo] = useState(false);
+
+  useEffect(() => {
+    if (!business) return;
+    setBizForm({
+      name: business.name ?? '',
+      legal_name: business.legal_name ?? '',
+      logo_url: business.logo_url ?? '',
+      address_line: business.address_line ?? '',
+      village_city: business.village_city ?? '',
+      district: business.district ?? '',
+      state: business.state ?? '',
+      pincode: business.pincode ?? '',
+      phone: business.phone ?? '',
+      email: business.email ?? '',
+      gstin: business.gstin ?? '',
+      fssai_license: business.fssai_license ?? '',
+      excise_license: business.excise_license ?? '',
+      invoice_prefix_food: settings?.invoice_prefix_food ?? 'RP-F',
+      invoice_prefix_liquor: settings?.invoice_prefix_liquor ?? 'RP-L',
+      invoice_prefix_combined: settings?.invoice_prefix_combined ?? 'RP',
+      default_food_tax_percent: String(settings?.default_food_tax_percent ?? 5),
+      default_liquor_tax_percent: String(settings?.default_liquor_tax_percent ?? 0),
+      prices_include_tax: settings?.prices_include_tax ?? false,
+      allow_combined_food_liquor_bill: settings?.allow_combined_food_liquor_bill ?? true,
+      receipt_paper_width_mm: settings?.receipt_paper_width_mm ?? 80,
+      receipt_footer_note: settings?.receipt_footer_note ?? '',
+    });
+  }, [business, settings]);
+
+  const handleOwnerLogoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file || !businessId) return;
+    setUploadingLogo(true);
+    setFeedback(null);
+    try {
+      const publicUrl = await uploadBusinessLogo(file, businessId);
+      setBizForm((prev) => ({ ...prev, logo_url: publicUrl }));
+      setFeedback({ type: 'ok', msg: 'Logo uploaded. Save Business Settings to apply.' });
+    } catch (err) {
+      setFeedback({
+        type: 'err',
+        msg: err instanceof Error ? err.message : 'Logo upload failed.',
+      });
+    } finally {
+      setUploadingLogo(false);
+    }
+  };
 
   const handleSaveBusiness = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -182,8 +247,14 @@ export function SettingsPage() {
       await updateBusinessDetails(businessId, {
         name: bizForm.name,
         legal_name: bizForm.legal_name || null,
+        logo_url: bizForm.logo_url || null,
         address_line: bizForm.address_line,
+        village_city: bizForm.village_city,
+        district: bizForm.district,
+        state: bizForm.state,
+        pincode: bizForm.pincode || null,
         phone: bizForm.phone || null,
+        email: bizForm.email || null,
         gstin: bizForm.gstin || null,
         fssai_license: bizForm.fssai_license || null,
         excise_license: bizForm.excise_license || null,
@@ -266,11 +337,12 @@ export function SettingsPage() {
       )}
 
       {/* Responsive Tab Selector */}
-      <div className="flex flex-wrap gap-2 border-b pb-3">
+      <div className="flex gap-2 overflow-x-auto no-scrollbar border-b pb-3">
         {[
           { id: 'staff' as const, label: 'Staff Accounts', icon: Users },
           { id: 'permissions' as const, label: 'Role Permissions', icon: KeyRound },
           { id: 'business' as const, label: 'Business & Tax', icon: Building2 },
+          { id: 'subscription' as const, label: 'Plan & Access', icon: CreditCard },
         ].map((tab) => {
           const Icon = tab.icon;
           const active = activeTab === tab.id;
@@ -280,7 +352,7 @@ export function SettingsPage() {
               type="button"
               onClick={() => setActiveTab(tab.id)}
               className={cn(
-                'inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-medium transition-colors',
+                'inline-flex shrink-0 items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-medium whitespace-nowrap transition-colors',
                 active
                   ? 'bg-primary text-primary-foreground shadow-sm'
                   : 'bg-card text-muted-foreground border hover:bg-secondary hover:text-foreground'
@@ -376,7 +448,7 @@ export function SettingsPage() {
                             onClick={() => {
                               if (
                                 !window.confirm(
-                                  `Remove ${member.profile?.full_name ?? 'this staff member'} from Hotel New Onkar?`
+                                  `Remove ${member.profile?.full_name ?? 'this staff member'} from ${business?.name ?? 'this business'}?`
                                 )
                               ) {
                                 return;
@@ -499,6 +571,35 @@ export function SettingsPage() {
                 />
               </div>
               <div className="space-y-1.5 sm:col-span-2">
+                <Label>Business Logo (Upload or URL)</Label>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Input
+                    className="flex-1"
+                    value={bizForm.logo_url}
+                    placeholder="https://... (optional)"
+                    onChange={(e) => setBizForm({ ...bizForm, logo_url: e.target.value })}
+                  />
+                  <label className="inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-lg border bg-card px-3 text-xs font-medium hover:bg-secondary">
+                    <Upload className="h-3.5 w-3.5" />
+                    {uploadingLogo ? 'Uploading...' : 'Upload Logo'}
+                    <input
+                      type="file"
+                      accept="image/png,image/jpeg,image/webp,image/svg+xml"
+                      className="hidden"
+                      onChange={handleOwnerLogoUpload}
+                      disabled={uploadingLogo}
+                    />
+                  </label>
+                  {bizForm.logo_url && (
+                    <img
+                      src={bizForm.logo_url}
+                      alt="Business logo"
+                      className="h-10 w-10 rounded-lg border object-cover"
+                    />
+                  )}
+                </div>
+              </div>
+              <div className="space-y-1.5 sm:col-span-2">
                 <Label>Address Line</Label>
                 <Input
                   value={bizForm.address_line}
@@ -506,10 +607,46 @@ export function SettingsPage() {
                 />
               </div>
               <div className="space-y-1.5">
+                <Label>City / Town</Label>
+                <Input
+                  value={bizForm.village_city}
+                  onChange={(e) => setBizForm({ ...bizForm, village_city: e.target.value })}
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label>District</Label>
+                <Input
+                  value={bizForm.district}
+                  onChange={(e) => setBizForm({ ...bizForm, district: e.target.value })}
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label>State</Label>
+                <Input
+                  value={bizForm.state}
+                  onChange={(e) => setBizForm({ ...bizForm, state: e.target.value })}
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label>Pincode</Label>
+                <Input
+                  value={bizForm.pincode}
+                  onChange={(e) => setBizForm({ ...bizForm, pincode: e.target.value })}
+                />
+              </div>
+              <div className="space-y-1.5">
                 <Label>Contact Phone</Label>
                 <Input
                   value={bizForm.phone}
                   onChange={(e) => setBizForm({ ...bizForm, phone: e.target.value })}
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label>Business Email</Label>
+                <Input
+                  type="email"
+                  value={bizForm.email}
+                  onChange={(e) => setBizForm({ ...bizForm, email: e.target.value })}
                 />
               </div>
               <div className="space-y-1.5">
@@ -637,6 +774,72 @@ export function SettingsPage() {
             </Button>
           </div>
         </form>
+      )}
+
+      {/* TAB 4: SUBSCRIPTION & PLAN INFORMATION */}
+      {activeTab === 'subscription' && (
+        <Card>
+          <CardHeader>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <CardTitle className="flex items-center gap-2">
+                  <CreditCard className="h-5 w-5 text-primary" />
+                  Account Plan &amp; Entitlements
+                </CardTitle>
+                <CardDescription>
+                  Read-only summary of your Techflow Pilot plan and active module limits.
+                </CardDescription>
+              </div>
+              <Badge variant="success">
+                {context?.subscription?.billing_enabled ? 'Billing Active' : 'Free Early Access'}
+              </Badge>
+            </div>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="grid gap-3 sm:grid-cols-3">
+              <div className="rounded-xl border bg-secondary/40 p-3.5">
+                <p className="text-xs text-muted-foreground">Current Plan</p>
+                <p className="mt-1 text-sm font-semibold">
+                  {context?.subscription?.plan_name ?? 'Techflow Pilot Early Access (Free)'}
+                </p>
+              </div>
+              <div className="rounded-xl border bg-secondary/40 p-3.5">
+                <p className="text-xs text-muted-foreground">Account Mode</p>
+                <p className="mt-1 text-sm font-semibold capitalize">
+                  {context?.subscription?.status?.replace('_', ' ') ?? 'Free Access'}
+                  {context?.subscription?.is_grandfathered ? ' (Founding Business)' : ''}
+                </p>
+              </div>
+              <div className="rounded-xl border bg-secondary/40 p-3.5">
+                <p className="text-xs text-muted-foreground">Billing Collection</p>
+                <p className="mt-1 text-sm font-semibold">
+                  {context?.subscription?.billing_enabled ? 'Enabled' : 'Not Activated (Free)'}
+                </p>
+              </div>
+            </div>
+
+            {context?.subscription?.entitlements && context.subscription.entitlements.length > 0 && (
+              <div className="rounded-xl border divide-y">
+                {context.subscription.entitlements.map((ent) => (
+                  <div
+                    key={ent.entitlement_key}
+                    className="flex items-center justify-between px-4 py-2.5 text-sm"
+                  >
+                    <span className="font-medium">{ent.entitlement_key}</span>
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs text-muted-foreground">
+                        {ent.limit_value === null ? 'Unlimited' : `Limit: ${ent.limit_value}`}
+                      </span>
+                      <Badge variant={ent.is_enabled ? 'success' : 'secondary'}>
+                        {ent.is_enabled ? 'Enabled' : 'Disabled'}
+                      </Badge>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </CardContent>
+        </Card>
       )}
 
       {/* ADD STAFF MODAL */}

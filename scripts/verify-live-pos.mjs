@@ -1,12 +1,16 @@
 /**
- * Live End-to-End Database, Concurrency, RBAC & Billing Accuracy Verification
- * Hotel New Onkar – Smart POS & Management System
+ * Live End-to-End Database, Multi-Tenant Isolation, Concurrency & Billing Verification
+ * Techflow Pilot SaaS Platform (Hotel New Onkar & Multi-Tenant POS)
  *
  * Usage (anonymous RLS checks only):
  *   node scripts/verify-live-pos.mjs
  *
- * Usage (full authenticated Scenario 1–14 tests with Owner & optional Cashier):
+ * Usage (authenticated POS concurrency & billing suite):
  *   POS_OWNER_EMAIL=... POS_OWNER_PASSWORD=... node scripts/verify-live-pos.mjs
+ *
+ * Usage (two-tenant cross-isolation & Super Admin isolation suite):
+ *   TENANT_A_EMAIL=... TENANT_A_PASSWORD=... TENANT_B_EMAIL=... TENANT_B_PASSWORD=... node scripts/verify-live-pos.mjs
+ *   (Optional: SUPER_ADMIN_EMAIL=... SUPER_ADMIN_PASSWORD=...)
  */
 
 import fs from 'node:fs';
@@ -55,7 +59,31 @@ async function runAnonSecurityChecks() {
     const { data, error } = await anonClient.from(tbl).select('id').limit(1);
     assert.equal((data ?? []).length, 0, `Anon read leaked rows from ${tbl}: ${error?.message}`);
   }
-  console.log(`   PASS: All ${protectedTables.length} tables blocked for unauthenticated reads.`);
+  console.log(`   PASS: All ${protectedTables.length} core tables blocked for unauthenticated reads.`);
+
+  const saasTables = [
+    { table: 'platform_admins', col: 'id' },
+    { table: 'platform_audit_logs', col: 'id' },
+    { table: 'onboarding_status', col: 'business_id' },
+    { table: 'subscription_plans', col: 'id' },
+    { table: 'business_subscriptions', col: 'id' },
+    { table: 'business_entitlements', col: 'id' },
+  ];
+
+  let blockedSaas = 0;
+  let pendingSaas = 0;
+  for (const { table: tbl, col } of saasTables) {
+    const { data, error } = await anonClient.from(tbl).select(col).limit(1);
+    if (error && (error.code === '42P01' || error.message?.includes('does not exist'))) {
+      pendingSaas += 1;
+      continue;
+    }
+    assert.equal((data ?? []).length, 0, `Anon read leaked rows from SaaS table ${tbl}: ${error?.message}`);
+    blockedSaas += 1;
+  }
+  console.log(
+    `   PASS: SaaS control/subscription RLS blocked ${blockedSaas} applied tables (${pendingSaas} pending migration 0013–0016).`
+  );
 }
 
 async function runAuthenticatedSuite() {
@@ -196,9 +224,122 @@ async function runAuthenticatedSuite() {
   console.log('   PASS: Cleanup complete (table restored to available).');
 }
 
+async function runMultiTenantIsolationSuite() {
+  const emailA = process.env.TENANT_A_EMAIL;
+  const passA = process.env.TENANT_A_PASSWORD;
+  const emailB = process.env.TENANT_B_EMAIL;
+  const passB = process.env.TENANT_B_PASSWORD;
+  const adminEmail = process.env.SUPER_ADMIN_EMAIL;
+  const adminPass = process.env.SUPER_ADMIN_PASSWORD;
+
+  if (!emailA || !passA || !emailB || !passB) {
+    console.log(
+      '3) Skipping live two-tenant cross-isolation suite (TENANT_A_EMAIL/PASSWORD and TENANT_B_EMAIL/PASSWORD not supplied).'
+    );
+    return;
+  }
+
+  console.log('3) Running live two-tenant cross-isolation & Super Admin boundary tests...');
+  const clientA = createClient(url, key);
+  const clientB = createClient(url, key);
+
+  const { error: errA } = await clientA.auth.signInWithPassword({ email: emailA, password: passA });
+  assert.ifError(errA);
+  const { error: errB } = await clientB.auth.signInWithPassword({ email: emailB, password: passB });
+  assert.ifError(errB);
+
+  const { data: ctxA, error: ctxErrA } = await clientA.rpc('get_my_business_context');
+  assert.ifError(ctxErrA);
+  const { data: ctxB, error: ctxErrB } = await clientB.rpc('get_my_business_context');
+  assert.ifError(ctxErrB);
+
+  const bizA = ctxA?.business?.id;
+  const bizB = ctxB?.business?.id;
+  assert.ok(bizA && bizB, 'Both test tenants must belong to valid businesses');
+  assert.notEqual(bizA, bizB, 'Test tenants A and B must belong to distinct businesses');
+
+  // 3a. Spoofing p_business_id in get_my_business_context must NOT switch into unauthorized tenant B
+  const { data: spoofCtx } = await clientA.rpc('get_my_business_context', { p_business_id: bizB });
+  assert.notEqual(
+    spoofCtx?.business?.id,
+    bizB,
+    'Tenant A must never hydrate unauthorized business context B'
+  );
+
+  // 3b. Cross-tenant table SELECT isolation
+  const tenantTables = [
+    'restaurant_tables',
+    'menu_categories',
+    'menu_items',
+    'orders',
+    'invoices',
+    'payments',
+    'inventory_items',
+    'expenses',
+    'customers',
+    'business_subscriptions',
+  ];
+  for (const tbl of tenantTables) {
+    const { data } = await clientA.from(tbl).select('id').eq('business_id', bizB).limit(1);
+    assert.equal((data ?? []).length, 0, `Cross-tenant leak detected on ${tbl}`);
+  }
+
+  // 3c. Cross-tenant RPC calls must fail
+  const { error: crossDashErr } = await clientA.rpc('get_dashboard_summary', { p_business_id: bizB });
+  assert.ok(crossDashErr, 'Cross-tenant get_dashboard_summary must be rejected');
+
+  const { error: crossTblErr } = await clientA.rpc('get_tables_with_active_orders', {
+    p_business_id: bizB,
+  });
+  assert.ok(crossTblErr, 'Cross-tenant get_tables_with_active_orders must be rejected');
+
+  // 3d. Regular tenant user must be rejected by Super Admin RPCs (unless also a platform admin)
+  if (!ctxB?.is_platform_admin) {
+    const { error: nonAdminErr } = await clientB.rpc('admin_get_dashboard_summary');
+    assert.ok(nonAdminErr, 'Non-Super-Admin must be forbidden from admin_get_dashboard_summary');
+  }
+
+  console.log('   PASS: Two-tenant isolation, API spoofing prevention, and admin privilege barriers verified.');
+
+  // 3e. Optional pure Super Admin financial isolation verification
+  if (adminEmail && adminPass) {
+    const saClient = createClient(url, key);
+    const { error: saLoginErr } = await saClient.auth.signInWithPassword({
+      email: adminEmail,
+      password: adminPass,
+    });
+    assert.ifError(saLoginErr);
+
+    const { data: saSummary, error: saSumErr } = await saClient.rpc('admin_get_dashboard_summary');
+    assert.ifError(saSumErr);
+    assert.ok(saSummary && typeof saSummary.total_businesses === 'number');
+
+    const { data: saCtx } = await saClient.rpc('get_my_business_context');
+    const assignedBizIds = new Set((saCtx?.memberships ?? []).map((m) => m.business_id));
+    const unownedBiz = !assignedBizIds.has(bizB) ? bizB : !assignedBizIds.has(bizA) ? bizA : null;
+
+    if (unownedBiz) {
+      for (const finTbl of ['orders', 'invoices', 'payments', 'expenses', 'customers']) {
+        const { data: leaked } = await saClient
+          .from(finTbl)
+          .select('id')
+          .eq('business_id', unownedBiz)
+          .limit(1);
+        assert.equal(
+          (leaked ?? []).length,
+          0,
+          `Super Admin must not read unassigned tenant financial table ${finTbl}`
+        );
+      }
+      console.log('   PASS: Super Admin cannot access unassigned tenant financial tables.');
+    }
+  }
+}
+
 (async () => {
   await runAnonSecurityChecks();
   await runAuthenticatedSuite();
+  await runMultiTenantIsolationSuite();
   console.log('ALL EXECUTED VERIFICATION CHECKS PASSED.');
 })().catch((err) => {
   console.error('VERIFICATION FAILED:', err);

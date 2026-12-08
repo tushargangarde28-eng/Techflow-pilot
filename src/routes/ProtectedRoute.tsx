@@ -41,6 +41,11 @@ export function ProtectedRoute({ requiredPermission }: { requiredPermission?: Pe
     );
   }
 
+  // Pure Super Admin without a tenant POS membership goes straight to /admin
+  if (!context.membership && context.is_platform_admin) {
+    return <Navigate to="/admin" replace />;
+  }
+
   // User authenticated in Supabase Auth, but has no active business membership
   if (!context.membership || !context.membership.is_active) {
     return (
@@ -52,12 +57,12 @@ export function ProtectedRoute({ requiredPermission }: { requiredPermission?: Pe
               <CardTitle>Account Not Assigned</CardTitle>
             </div>
             <CardDescription>
-              Your user account is authenticated, but has no active staff membership at Hotel New Onkar.
+              Your user account is authenticated, but has no active staff membership assigned yet.
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-3 text-sm text-muted-foreground">
             <p>
-              Ask the business Owner to assign your role in <code className="font-mono text-xs">business_members</code> or in Settings &amp; Staff.
+              Ask your business Owner or Techflow Pilot administrator to assign your account to an active business.
             </p>
             <div className="flex flex-col gap-2 sm:flex-row">
               <Button
@@ -66,6 +71,55 @@ export function ProtectedRoute({ requiredPermission }: { requiredPermission?: Pe
               >
                 <RefreshCw className="h-4 w-4" />
                 Retry Access Check
+              </Button>
+              <Button
+                variant="outline"
+                className="flex-1"
+                onClick={async () => {
+                  await signOutUser();
+                  useAuthStore.getState().reset();
+                }}
+              >
+                Sign Out
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
+
+  // Handle suspended / inactive / pending / archived business accounts clearly
+  if (
+    context.business &&
+    context.business.status &&
+    context.business.status !== 'active'
+  ) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-background p-4">
+        <Card className="max-w-md border-amber-300 dark:border-amber-800">
+          <CardHeader>
+            <div className="flex items-center gap-2 text-amber-700 dark:text-amber-400">
+              <ShieldAlert className="h-5 w-5" />
+              <CardTitle className="capitalize">
+                Business Account {context.business.status}
+              </CardTitle>
+            </div>
+            <CardDescription>
+              {context.business.name} is currently marked as <strong>{context.business.status}</strong>.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-3 text-sm text-muted-foreground">
+            <p>
+              Operational POS access is paused while this business account is not active. Please contact Techflow Pilot support or your platform administrator.
+            </p>
+            <div className="flex flex-col gap-2 sm:flex-row">
+              <Button
+                className="flex-1 gap-2"
+                onClick={() => queryClient.invalidateQueries({ queryKey: AUTH_CONTEXT_QUERY_KEY })}
+              >
+                <RefreshCw className="h-4 w-4" />
+                Recheck Status
               </Button>
               <Button
                 variant="outline"

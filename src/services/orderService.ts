@@ -163,3 +163,16 @@ export async function ownerDeleteOrder(params: {
   if (error) throw error;
   return Boolean(data);
 }
+
+export async function ownerClearRecentOrders(params: {
+  businessId: string;
+  includeBilled?: boolean;
+}): Promise<{ cleared_count: number; skipped_count: number; bills_deleted: number }> {
+  const sb = requireSupabase();
+  const { data, error } = await sb.rpc('owner_clear_recent_orders', {
+    p_business_id: params.businessId,
+    p_include_billed: Boolean(params.includeBilled),
+  });
+  if (error) throw error;
+  return data as { cleared_count: number; skipped_count: number; bills_deleted: number };
+}

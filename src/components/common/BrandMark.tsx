@@ -1,22 +1,33 @@
 import { Utensils } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { useAuthStore } from '@/stores/authStore';
 import type { AppRole } from '@/types/pos';
 import { Badge } from '@/components/ui/badge';
 
 export function BrandMark({ compact = false }: { compact?: boolean }) {
+  const business = useAuthStore((s) => s.context?.business);
+  const title = business?.name ?? 'Techflow Pilot';
+  const subtitle = business
+    ? `${[business.village_city, business.district].filter(Boolean).join(', ')} • Techflow Pilot`
+    : 'Run Your Restaurant Smarter';
+
   return (
-    <div className="flex items-center gap-2.5">
-      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-sm">
-        <Utensils className="h-5 w-5" />
-      </div>
+    <div className="flex items-center gap-2.5 min-w-0">
+      {business?.logo_url ? (
+        <img
+          src={business.logo_url}
+          alt={title}
+          className="h-10 w-10 shrink-0 rounded-xl border bg-card object-cover shadow-sm"
+        />
+      ) : (
+        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-sm">
+          <Utensils className="h-5 w-5" />
+        </div>
+      )}
       {!compact && (
         <div className="min-w-0">
-          <p className="truncate text-sm font-bold tracking-tight text-foreground">
-            Hotel New Onkar
-          </p>
-          <p className="truncate text-[11px] font-medium text-muted-foreground">
-            Nimgaon Gangarda • POS
-          </p>
+          <p className="truncate text-sm font-bold tracking-tight text-foreground">{title}</p>
+          <p className="truncate text-[11px] font-medium text-muted-foreground">{subtitle}</p>
         </div>
       )}
     </div>

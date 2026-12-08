@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { LogOut, Menu, Moon, Sun, X } from 'lucide-react';
+import { useQueryClient } from '@tanstack/react-query';
+import { LogOut, Menu, Moon, ShieldCheck, Sun, X } from 'lucide-react';
 import { MOBILE_BOTTOM_ROUTES, PRIMARY_NAV_ITEMS } from '@/lib/navigation';
 import { cn } from '@/lib/utils';
 import { useAuthStore } from '@/stores/authStore';
@@ -8,16 +9,28 @@ import { useUiStore } from '@/stores/uiStore';
 import { signOutUser } from '@/services/authService';
 import { BrandMark, NetworkStatusPill, RoleBadge } from '@/components/common/BrandMark';
 import { Button } from '@/components/ui/button';
+import { Select } from '@/components/ui/select';
 
 export function MobileLayout() {
   const navigate = useNavigate();
   const location = useLocation();
-  const { context, getRole, hasPermission } = useAuthStore();
+  const queryClient = useQueryClient();
+  const {
+    context,
+    activeBusinessId,
+    setActiveBusinessId,
+    getRole,
+    hasPermission,
+    isPlatformAdmin,
+  } = useAuthStore();
   const { theme, toggleTheme, isOnline } = useUiStore();
   const [moreOpen, setMoreOpen] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
 
   const role = getRole();
+  const canOpenAdmin = isPlatformAdmin();
+  const memberships = context?.memberships ?? [];
+  const hasMultipleBusinesses = memberships.length > 1;
 
   const bottomItems = PRIMARY_NAV_ITEMS.filter(
     (item) =>
@@ -118,7 +131,7 @@ export function MobileLayout() {
             onClick={() => setMoreOpen(false)}
             aria-hidden="true"
           />
-          <div className="rounded-t-2xl border-t bg-card p-4 shadow-2xl space-y-4">
+          <div className="max-h-[82vh] overflow-y-auto rounded-t-2xl border-t bg-card p-4 shadow-2xl space-y-4">
             <div className="flex items-center justify-between rounded-xl bg-secondary/60 p-3">
               <div className="min-w-0">
                 <p className="truncate text-sm font-semibold">
@@ -130,6 +143,26 @@ export function MobileLayout() {
               </div>
               <RoleBadge role={role} />
             </div>
+
+            {hasMultipleBusinesses && (
+              <div className="space-y-1">
+                <p className="text-[11px] font-medium text-muted-foreground">Switch Business</p>
+                <Select
+                  value={activeBusinessId ?? context?.business?.id ?? ''}
+                  onChange={(e) => {
+                    setActiveBusinessId(e.target.value);
+                    queryClient.invalidateQueries();
+                    setMoreOpen(false);
+                  }}
+                >
+                  {memberships.map((m) => (
+                    <option key={m.business_id} value={m.business_id}>
+                      {m.business_name} ({m.role})
+                    </option>
+                  ))}
+                </Select>
+              </div>
+            )}
 
             <div className="grid grid-cols-2 gap-2.5">
               {moreItems.map((item) => {
@@ -154,6 +187,21 @@ export function MobileLayout() {
                 );
               })}
             </div>
+
+            {canOpenAdmin && (
+              <Button
+                variant="secondary"
+                size="touch"
+                className="w-full"
+                onClick={() => {
+                  setMoreOpen(false);
+                  navigate('/admin');
+                }}
+              >
+                <ShieldCheck className="h-5 w-5 text-primary" />
+                Super Admin Console
+              </Button>
+            )}
 
             <Button
               variant="destructive"

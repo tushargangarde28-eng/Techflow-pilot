@@ -43,7 +43,7 @@ function addDays(dateStr: string, delta: number): string {
 export function ReportsPage() {
   const { context, hasPermission } = useAuthStore();
   const businessId = context?.business?.id;
-  const businessName = context?.business?.name ?? 'Hotel New Onkar';
+  const businessName = context?.business?.name ?? 'Techflow Pilot Business';
   const canFinancial = hasPermission('reports.view_financial');
 
   const today = todayIST();
@@ -165,21 +165,21 @@ export function ReportsPage() {
               type="date"
               value={fromDate}
               onChange={(e) => setFromDate(e.target.value)}
-              className="w-auto h-9 text-xs"
+              className="w-full sm:w-auto h-9 text-xs"
             />
             <span className="text-xs text-muted-foreground">to</span>
             <Input
               type="date"
               value={toDate}
               onChange={(e) => setToDate(e.target.value)}
-              className="w-auto h-9 text-xs"
+              className="w-full sm:w-auto h-9 text-xs"
             />
           </div>
         </CardContent>
       </Card>
 
       {/* Report Tabs */}
-      <div className="flex flex-wrap gap-2 border-b pb-3">
+      <div className="flex gap-2 overflow-x-auto no-scrollbar border-b pb-3">
         {(
           [
             { id: 'sales', label: 'Sales Reports', icon: BarChart3 },
@@ -195,7 +195,7 @@ export function ReportsPage() {
               type="button"
               onClick={() => setTab(t.id)}
               className={cn(
-                'inline-flex items-center gap-2 rounded-xl px-3.5 py-2 text-xs font-semibold transition-colors',
+                'inline-flex shrink-0 items-center gap-2 rounded-xl px-3.5 py-2 text-xs font-semibold whitespace-nowrap transition-colors',
                 tab === t.id
                   ? 'bg-primary text-primary-foreground shadow-sm'
                   : 'border bg-card text-muted-foreground hover:bg-secondary hover:text-foreground'

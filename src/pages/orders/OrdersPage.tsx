@@ -29,6 +29,7 @@ import {
 import type { Order, OrderStatus, OrderType } from '@/types/pos';
 import { cn, formatDateTime, formatINR } from '@/lib/utils';
 import { MenuItemPicker } from '@/components/orders/MenuItemPicker';
+import { ClearOrdersDialog } from '@/components/orders/ClearOrdersDialog';
 import { stagedMapToInputs } from '@/utils/orderUtils';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -77,6 +78,8 @@ export function OrdersPage() {
   const [notes, setNotes] = useState('');
   const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null);
   const [addingItems, setAddingItems] = useState(false);
+  const [clearHistoryOpen, setClearHistoryOpen] = useState(false);
+  const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [errMsg, setErrMsg] = useState<string | null>(null);
 
   const ordersQuery = useQuery({
@@ -179,21 +182,43 @@ export function OrdersPage() {
           </p>
         </div>
 
-        {hasPermission('orders.create') && (
-          <Button
-            size="default"
-            onClick={() => {
-              setStaged({});
-              setNotes('');
-              setErrMsg(null);
-              setNewOrderOpen(true);
-            }}
-          >
-            <Plus className="h-4 w-4" />
-            New Takeaway / Parcel
-          </Button>
-        )}
+        <div className="flex flex-wrap items-center gap-2">
+          {isOwner && scope === 'history' && orders.length > 0 && (
+            <Button
+              size="default"
+              variant="outline"
+              className="gap-1.5 text-destructive border-destructive/40"
+              onClick={() => {
+                setStatusMsg(null);
+                setClearHistoryOpen(true);
+              }}
+            >
+              <Trash2 className="h-4 w-4" />
+              Clear Recent Orders
+            </Button>
+          )}
+          {hasPermission('orders.create') && (
+            <Button
+              size="default"
+              onClick={() => {
+                setStaged({});
+                setNotes('');
+                setErrMsg(null);
+                setNewOrderOpen(true);
+              }}
+            >
+              <Plus className="h-4 w-4" />
+              New Takeaway / Parcel
+            </Button>
+          )}
+        </div>
       </div>
+
+      {statusMsg && (
+        <div className="rounded-xl border border-emerald-300 bg-emerald-50 px-4 py-2.5 text-xs font-medium text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-200">
+          {statusMsg}
+        </div>
+      )}
 
       {/* Local Offline Draft Queue */}
       {drafts.length > 0 && (
@@ -689,6 +714,18 @@ export function OrdersPage() {
           )}
         </DialogContent>
       </Dialog>
+
+      {businessId && (
+        <ClearOrdersDialog
+          open={clearHistoryOpen}
+          onOpenChange={setClearHistoryOpen}
+          businessId={businessId}
+          onCleared={(msg) => {
+            setStatusMsg(msg);
+            invalidateAll();
+          }}
+        />
+      )}
     </div>
   );
 }

@@ -1,4 +1,5 @@
-import { useQuery } from '@tanstack/react-query';
+import { useState } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import {
   Area,
@@ -19,6 +20,7 @@ import {
   IndianRupee,
   Radio,
   ReceiptText,
+  Trash2,
   TrendingUp,
   Utensils,
   Wallet,
@@ -28,6 +30,8 @@ import { useAuthStore } from '@/stores/authStore';
 import { usePosRealtime } from '@/hooks/usePosRealtime';
 import { useIsMobile } from '@/hooks/useMediaQuery';
 import { fetchDashboardSummary } from '@/services/dashboardService';
+import { ownerDeleteOrder } from '@/services/orderService';
+import { ClearOrdersDialog } from '@/components/orders/ClearOrdersDialog';
 import { formatDateTime, formatINR } from '@/lib/utils';
 import { RoleBadge } from '@/components/common/BrandMark';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -36,16 +40,42 @@ import { Badge } from '@/components/ui/badge';
 
 export function DashboardPage() {
   const isMobile = useIsMobile();
+  const queryClient = useQueryClient();
   const { context, getRole, hasPermission } = useAuthStore();
   const businessId = context?.business?.id;
   const role = getRole();
+  const isOwner = role === 'owner';
   const syncState = usePosRealtime();
+
+  const [clearOpen, setClearOpen] = useState(false);
+  const [dashMsg, setDashMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
 
   const dashQuery = useQuery({
     queryKey: ['dashboard', businessId],
     queryFn: () => fetchDashboardSummary(businessId!),
     enabled: Boolean(businessId),
     refetchInterval: 60_000,
+  });
+
+  const invalidateDashboardData = () => {
+    queryClient.invalidateQueries({ queryKey: ['dashboard', businessId] });
+    queryClient.invalidateQueries({ queryKey: ['orders', businessId] });
+    queryClient.invalidateQueries({ queryKey: ['invoices', businessId] });
+    queryClient.invalidateQueries({ queryKey: ['tables', businessId] });
+  };
+
+  const deleteRecentOrderMutation = useMutation({
+    mutationFn: ownerDeleteOrder,
+    onSuccess: () => {
+      invalidateDashboardData();
+      setDashMsg({ type: 'ok', text: 'Order deleted from Recent Orders.' });
+    },
+    onError: (err) => {
+      setDashMsg({
+        type: 'err',
+        text: err instanceof Error ? err.message : 'Unable to delete order.',
+      });
+    },
   });
 
   const data = dashQuery.data;
@@ -142,40 +172,98 @@ export function DashboardPage() {
         {/* Compact Recent Orders */}
         <Card>
           <CardHeader className="pb-2">
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-2">
               <CardTitle className="text-sm">Recent Orders</CardTitle>
-              <Link to="/orders" className="text-xs font-semibold text-primary">
-                View All
-              </Link>
+              <div className="flex items-center gap-2">
+                {isOwner && (data?.recent_orders ?? []).length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDashMsg(null);
+                      setClearOpen(true);
+                    }}
+                    className="text-xs font-semibold text-destructive hover:underline"
+                  >
+                    Clear
+                  </button>
+                )}
+                <Link to="/orders" className="text-xs font-semibold text-primary">
+                  View All
+                </Link>
+              </div>
             </div>
           </CardHeader>
           <CardContent className="space-y-2">
+            {dashMsg && (
+              <p
+                className={`rounded-lg px-2.5 py-1.5 text-xs ${
+                  dashMsg.type === 'ok'
+                    ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300'
+                    : 'bg-destructive/10 text-destructive'
+                }`}
+              >
+                {dashMsg.text}
+              </p>
+            )}
             {(data?.recent_orders ?? []).length === 0 ? (
               <p className="py-2 text-xs text-muted-foreground">No orders yet today.</p>
             ) : (
               data!.recent_orders.slice(0, 4).map((ord) => (
-                <Link
+                <div
                   key={ord.id}
-                  to={ord.table_number ? '/tables' : '/orders'}
-                  className="flex items-center justify-between rounded-xl border p-2.5 text-sm"
+                  className="flex items-center justify-between gap-2 rounded-xl border p-2.5 text-sm"
                 >
-                  <div>
-                    <p className="font-semibold">
+                  <Link
+                    to={ord.table_number ? '/tables' : '/orders'}
+                    className="min-w-0 flex-1"
+                  >
+                    <p className="font-semibold truncate">
                       {ord.table_number ? `Table ${ord.table_number}` : ord.order_type.toUpperCase()}
                     </p>
                     <p className="text-[11px] text-muted-foreground">{ord.order_number}</p>
+                  </Link>
+                  <div className="flex items-center gap-2">
+                    <div className="text-right">
+                      <p className="font-bold tabular-nums">{formatINR(ord.total_amount)}</p>
+                      <Badge variant="outline" className="text-[10px] capitalize">
+                        {ord.status.replace('_', ' ')}
+                      </Badge>
+                    </div>
+                    {isOwner && (
+                      <button
+                        type="button"
+                        aria-label={`Delete order ${ord.order_number}`}
+                        disabled={deleteRecentOrderMutation.isPending}
+                        onClick={() => {
+                          if (!window.confirm(`Delete order ${ord.order_number}?`)) return;
+                          deleteRecentOrderMutation.mutate({
+                            businessId: businessId!,
+                            orderId: ord.id,
+                          });
+                        }}
+                        className="rounded-lg p-1.5 text-destructive hover:bg-destructive/10"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    )}
                   </div>
-                  <div className="text-right">
-                    <p className="font-bold tabular-nums">{formatINR(ord.total_amount)}</p>
-                    <Badge variant="outline" className="text-[10px] capitalize">
-                      {ord.status.replace('_', ' ')}
-                    </Badge>
-                  </div>
-                </Link>
+                </div>
               ))
             )}
           </CardContent>
         </Card>
+
+        {businessId && (
+          <ClearOrdersDialog
+            open={clearOpen}
+            onOpenChange={setClearOpen}
+            businessId={businessId}
+            onCleared={(msg) => {
+              setDashMsg({ type: 'ok', text: msg });
+              invalidateDashboardData();
+            }}
+          />
+        )}
       </div>
     );
   }
@@ -204,8 +292,10 @@ export function DashboardPage() {
             </Badge>
           </div>
           <p className="text-sm text-muted-foreground">
-            {context?.business?.legal_name || 'Hotel New Onkar'} •{' '}
-            {context?.business?.village_city}, {context?.business?.district}
+            {context?.business?.name || context?.business?.legal_name || 'Techflow Pilot POS'} •{' '}
+            {[context?.business?.village_city, context?.business?.district]
+              .filter(Boolean)
+              .join(', ')}
           </p>
         </div>
 
@@ -425,21 +515,49 @@ export function DashboardPage() {
         </Card>
 
         <Card>
-          <CardHeader>
-            <CardTitle>Recent Orders</CardTitle>
-            <CardDescription>Latest live table &amp; counter orders</CardDescription>
+          <CardHeader className="flex flex-row items-start justify-between gap-2">
+            <div>
+              <CardTitle>Recent Orders</CardTitle>
+              <CardDescription>Latest live table &amp; counter orders</CardDescription>
+            </div>
+            {isOwner && (data?.recent_orders ?? []).length > 0 && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="gap-1.5 text-destructive border-destructive/40"
+                onClick={() => {
+                  setDashMsg(null);
+                  setClearOpen(true);
+                }}
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+                Clear
+              </Button>
+            )}
           </CardHeader>
           <CardContent className="space-y-2.5">
+            {dashMsg && (
+              <div
+                className={`rounded-lg px-3 py-2 text-xs font-medium ${
+                  dashMsg.type === 'ok'
+                    ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300'
+                    : 'bg-destructive/10 text-destructive'
+                }`}
+              >
+                {dashMsg.text}
+              </div>
+            )}
             {(data?.recent_orders ?? []).length === 0 ? (
               <p className="text-sm text-muted-foreground">No orders recorded yet.</p>
             ) : (
               data!.recent_orders.map((ord) => (
                 <div
                   key={ord.id}
-                  className="flex items-center justify-between rounded-xl border p-2.5 text-sm"
+                  className="flex items-center justify-between gap-2 rounded-xl border p-2.5 text-sm"
                 >
-                  <div>
-                    <p className="font-semibold">
+                  <div className="min-w-0 flex-1">
+                    <p className="font-semibold truncate">
                       {ord.order_number}{' '}
                       {ord.table_number ? `• T-${ord.table_number}` : `• ${ord.order_type}`}
                     </p>
@@ -447,11 +565,30 @@ export function DashboardPage() {
                       {formatDateTime(ord.opened_at)}
                     </p>
                   </div>
-                  <div className="text-right">
-                    <p className="font-bold tabular-nums">{formatINR(ord.total_amount)}</p>
-                    <Badge variant="outline" className="text-[10px] capitalize">
-                      {ord.status.replace('_', ' ')}
-                    </Badge>
+                  <div className="flex items-center gap-2">
+                    <div className="text-right">
+                      <p className="font-bold tabular-nums">{formatINR(ord.total_amount)}</p>
+                      <Badge variant="outline" className="text-[10px] capitalize">
+                        {ord.status.replace('_', ' ')}
+                      </Badge>
+                    </div>
+                    {isOwner && (
+                      <button
+                        type="button"
+                        title={`Delete order ${ord.order_number}`}
+                        disabled={deleteRecentOrderMutation.isPending}
+                        onClick={() => {
+                          if (!window.confirm(`Delete order ${ord.order_number}?`)) return;
+                          deleteRecentOrderMutation.mutate({
+                            businessId: businessId!,
+                            orderId: ord.id,
+                          });
+                        }}
+                        className="rounded-lg p-1.5 text-destructive hover:bg-destructive/10"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    )}
                   </div>
                 </div>
               ))
@@ -467,7 +604,7 @@ export function DashboardPage() {
           <CardContent className="space-y-2.5">
             {(data?.recent_bills ?? []).length === 0 ? (
               <p className="text-sm text-muted-foreground">
-                No invoices generated yet (POS Billing activates in Phase 3).
+                No invoices generated yet.
               </p>
             ) : (
               data!.recent_bills.map((bill) => (
@@ -494,6 +631,18 @@ export function DashboardPage() {
           </CardContent>
         </Card>
       </div>
+
+      {businessId && (
+        <ClearOrdersDialog
+          open={clearOpen}
+          onOpenChange={setClearOpen}
+          businessId={businessId}
+          onCleared={(msg) => {
+            setDashMsg({ type: 'ok', text: msg });
+            invalidateDashboardData();
+          }}
+        />
+      )}
     </div>
   );
 }

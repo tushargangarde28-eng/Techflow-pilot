@@ -2,7 +2,7 @@ import type { CapacitorConfig } from '@capacitor/cli';
 
 const config: CapacitorConfig = {
   appId: 'in.hotelnewonkar.pos',
-  appName: 'Hotel New Onkar POS',
+  appName: 'Techflow Pilot',
   webDir: 'dist',
   server: {
     androidScheme: 'https',

@@ -1,8 +1,26 @@
 import { lazy, Suspense } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AppShell } from '@/layouts/AppShell';
+import { AdminLayout } from '@/layouts/AdminLayout';
 import { ProtectedRoute } from '@/routes/ProtectedRoute';
+import { PlatformAdminRoute } from '@/routes/PlatformAdminRoute';
 import { LoginPage } from '@/pages/auth/LoginPage';
+
+const AdminDashboardPage = lazy(() =>
+  import('@/pages/admin/AdminDashboardPage').then((m) => ({ default: m.AdminDashboardPage }))
+);
+const AddBusinessPage = lazy(() =>
+  import('@/pages/admin/AddBusinessPage').then((m) => ({ default: m.AddBusinessPage }))
+);
+const BusinessDetailsPage = lazy(() =>
+  import('@/pages/admin/BusinessDetailsPage').then((m) => ({ default: m.BusinessDetailsPage }))
+);
+const PlatformAuditPage = lazy(() =>
+  import('@/pages/admin/PlatformAuditPage').then((m) => ({ default: m.PlatformAuditPage }))
+);
+const InvoiceEditorPage = lazy(() =>
+  import('@/pages/admin/InvoiceEditorPage').then((m) => ({ default: m.InvoiceEditorPage }))
+);
 
 const DashboardPage = lazy(() =>
   import('@/pages/dashboard/DashboardPage').then((m) => ({ default: m.DashboardPage }))
@@ -52,6 +70,18 @@ export function AppRouter() {
       <Suspense fallback={<RouteFallback />}>
         <Routes>
           <Route path="/login" element={<LoginPage />} />
+
+          {/* Super Admin Control Plane */}
+          <Route element={<PlatformAdminRoute />}>
+            <Route path="/admin" element={<AdminLayout />}>
+              <Route index element={<AdminDashboardPage />} />
+              <Route path="businesses/new" element={<AddBusinessPage />} />
+              <Route path="businesses/:businessId" element={<BusinessDetailsPage />} />
+              <Route path="businesses/:businessId/invoice" element={<InvoiceEditorPage />} />
+              <Route path="invoices" element={<InvoiceEditorPage />} />
+              <Route path="audit" element={<PlatformAuditPage />} />
+            </Route>
+          </Route>
 
           <Route element={<ProtectedRoute />}>
             <Route element={<AppShell />}>

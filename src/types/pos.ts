@@ -40,9 +40,25 @@ export interface Profile {
   updated_at: string;
 }
 
+export type BusinessType =
+  | 'Restaurant'
+  | 'Hotel Restaurant'
+  | 'Bar / Permit Room'
+  | 'Cafe'
+  | 'Other';
+
+export type BusinessStatus = 'pending' | 'active' | 'suspended' | 'inactive' | 'archived';
+
+export type OnboardingStage = 'not_started' | 'in_progress' | 'completed';
+
 export interface Business {
   id: string;
   name: string;
+  business_slug: string;
+  business_type: BusinessType;
+  owner_name: string | null;
+  owner_email: string | null;
+  logo_url: string | null;
   legal_name: string | null;
   address_line: string;
   village_city: string;
@@ -57,7 +73,25 @@ export interface Business {
   excise_license: string | null;
   currency_code: string;
   timezone: string;
+  status: BusinessStatus;
+  onboarding_status: OnboardingStage;
   is_active: boolean;
+  created_at?: string;
+  updated_at?: string;
+  activated_at?: string | null;
+  deactivated_at?: string | null;
+}
+
+export interface MembershipSummary {
+  membership_id: string;
+  business_id: string;
+  business_name: string;
+  business_slug: string;
+  business_type: BusinessType;
+  business_status: BusinessStatus;
+  logo_url: string | null;
+  role: AppRole;
+  display_title: string | null;
 }
 
 export interface BusinessMember {
@@ -70,6 +104,29 @@ export interface BusinessMember {
   created_at: string;
   updated_at: string;
   profile?: Profile;
+}
+
+export interface InvoiceTemplateConfig {
+  header_title?: string;
+  custom_header_note?: string;
+  show_logo?: boolean;
+  show_legal_name?: boolean;
+  show_address?: boolean;
+  show_city_line?: boolean;
+  show_phone?: boolean;
+  show_gstin?: boolean;
+  show_fssai?: boolean;
+  show_excise?: boolean;
+  show_table_or_order?: boolean;
+  show_customer_details?: boolean;
+  show_item_rate_breakdown?: boolean;
+  show_tax_breakdown?: boolean;
+  tax_label_mode?: 'cgst_sgst' | 'gst_single';
+  show_discount_line?: boolean;
+  show_payment_status?: boolean;
+  show_footer_note?: boolean;
+  thank_you_text?: string;
+  show_powered_by?: boolean;
 }
 
 export interface BusinessSettings {
@@ -85,6 +142,7 @@ export interface BusinessSettings {
   receipt_paper_width_mm: 58 | 80;
   receipt_footer_note: string | null;
   enabled_payment_methods: PaymentMethod[];
+  invoice_template?: InvoiceTemplateConfig;
 }
 
 export interface RolePermissionRow {
@@ -97,12 +155,42 @@ export interface RolePermissionRow {
   updated_at: string;
 }
 
+export type SubscriptionStatus =
+  | 'free_access'
+  | 'trialing'
+  | 'active'
+  | 'past_due'
+  | 'paused'
+  | 'cancelled'
+  | 'expired';
+
+export interface BusinessEntitlementSummary {
+  entitlement_key: string;
+  is_enabled: boolean;
+  limit_value: number | null;
+  source: 'plan' | 'override';
+}
+
+export interface BusinessSubscriptionSummary {
+  plan_code: string;
+  plan_name: string;
+  status: SubscriptionStatus;
+  billing_enabled: boolean;
+  is_grandfathered: boolean;
+  trial_ends_at: string | null;
+  current_period_end: string | null;
+  entitlements: BusinessEntitlementSummary[];
+}
+
 export interface BusinessContext {
+  is_platform_admin?: boolean;
   profile: Profile | null;
+  memberships?: MembershipSummary[];
   membership: BusinessMember | null;
   business: Business | null;
   settings: BusinessSettings | null;
   permissions: Record<string, boolean>;
+  subscription?: BusinessSubscriptionSummary | null;
 }
 
 // ============================================================================
@@ -204,6 +292,7 @@ export interface Invoice {
   business_snapshot: {
     name?: string;
     legal_name?: string | null;
+    logo_url?: string | null;
     address_line?: string;
     village_city?: string;
     district?: string;
@@ -214,6 +303,7 @@ export interface Invoice {
     excise_license?: string | null;
     paper_width_mm?: 58 | 80;
     footer_note?: string | null;
+    invoice_template?: InvoiceTemplateConfig;
   };
   issued_at: string;
   issued_by: string;
