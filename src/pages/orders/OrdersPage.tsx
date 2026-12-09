@@ -272,8 +272,8 @@ export function OrdersPage() {
       )}
 
       {/* Scope & Order Type Filters */}
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-        <div className="inline-flex rounded-xl border bg-card p-1">
+      <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
+        <div className="grid grid-cols-2 rounded-xl border bg-card p-1 sm:inline-flex">
           {(
             [
               { id: 'active', label: 'Active Orders' },
@@ -296,14 +296,14 @@ export function OrdersPage() {
           ))}
         </div>
 
-        <div className="flex flex-wrap gap-1.5">
+        <div className="flex gap-1.5 overflow-x-auto no-scrollbar pb-0.5 sm:flex-wrap">
           {(['all', 'dine_in', 'takeaway', 'parcel'] as const).map((t) => (
             <button
               key={t}
               type="button"
               onClick={() => setTypeFilter(t)}
               className={cn(
-                'rounded-full border px-3 py-1.5 text-xs font-medium transition-colors',
+                'shrink-0 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors',
                 typeFilter === t
                   ? 'border-primary bg-primary/10 text-primary font-semibold'
                   : 'bg-card text-muted-foreground hover:bg-secondary'
@@ -345,18 +345,18 @@ export function OrdersPage() {
                 setStaged({});
                 setSelectedOrderId(order.id);
               }}
-              className="cursor-pointer transition-all hover:border-primary/60 hover:shadow-card-hover"
+              className="flex cursor-pointer flex-col justify-between transition-all hover:border-primary/60 hover:shadow-card-hover"
             >
               <CardHeader className="pb-2">
                 <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <CardTitle className="text-base">{order.order_number}</CardTitle>
-                    <CardDescription>
+                  <div className="min-w-0">
+                    <CardTitle className="truncate text-base">{order.order_number}</CardTitle>
+                    <CardDescription className="truncate">
                       {ORDER_TYPE_LABEL[order.order_type]}
                       {order.table ? ` • ${order.table.table_name}` : ''}
                     </CardDescription>
                   </div>
-                  <Badge variant={ORDER_STATUS_BADGE[order.status]} className="capitalize">
+                  <Badge variant={ORDER_STATUS_BADGE[order.status]} className="shrink-0 capitalize">
                     {order.status.replace('_', ' ')}
                   </Badge>
                 </div>

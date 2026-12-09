@@ -255,7 +255,7 @@ test('Thermal Receipt: Discount + GST + Service Charge breakdown and GSTIN condi
   assert.match(html, /SGST/);
   assert.match(html, /Service Charge/);
   assert.match(html, /₹19\.00/);
-  assert.match(html, /Balance Due/);
+  assert.match(html, /Balance Due \(<strong>Baki<\/strong>\)/);
   assert.match(html, /₹119\.25/);
 });
 
@@ -342,4 +342,75 @@ test('Migration 0022: Enforces gst_enabled & discount_enabled per hotel cleanly'
   );
   assert.match(invoiceEditor, /Calculate GST/);
   assert.match(invoiceEditor, /Allow Bill Discount/);
+  assert.match(invoiceEditor, /Allow Baki \(Bill is Pending\)/);
+});
+
+test('Migration 0023 & POS Billing: Supports Baki (Bill Payment is Pending) in payment methods & Admin toggle', () => {
+  const m23 = fs.readFileSync(
+    path.join(ROOT, 'supabase/migrations/202612040023_baki_pending_option.sql'),
+    'utf8'
+  );
+  assert.match(m23, /ADD COLUMN IF NOT EXISTS baki_enabled boolean NOT NULL DEFAULT true/);
+  assert.match(m23, /ADD COLUMN IF NOT EXISTS is_baki boolean NOT NULL DEFAULT false/);
+  assert.match(m23, /CREATE OR REPLACE FUNCTION public\.mark_invoice_as_baki/);
+  assert.match(m23, /p_baki_enabled boolean DEFAULT true/);
+  assert.match(m23, /Baki \(pending bill\) option is disabled for this hotel/);
+  assert.match(m23, /REVOKE ALL ON FUNCTION public\.mark_invoice_as_baki\(/);
+  assert.match(m23, /REVOKE ALL ON FUNCTION public\.admin_update_business_invoice_config\(/);
+
+  const billingPage = fs.readFileSync(path.join(ROOT, 'src/pages/billing/BillingPage.tsx'), 'utf8');
+  assert.match(billingPage, /Baki \(Bill Payment is Pending\)/);
+  assert.match(billingPage, /Online \/ UPI/);
+  assert.match(billingPage, /bakiEnabled/);
+});
+
+test('Receipt Image Sharing: Shares PNG image directly without text fallback', () => {
+  const receiptImg = fs.readFileSync(path.join(ROOT, 'src/utils/receiptImage.ts'), 'utf8');
+  assert.match(receiptImg, /captureReceiptElementAsPngBlob/);
+  assert.match(receiptImg, /shareReceiptImage/);
+  assert.match(receiptImg, /image\/png/);
+  assert.match(receiptImg, /navigator\.share\(\{\s*files:\s*\[file\]/);
+
+  const previewModal = fs.readFileSync(
+    path.join(ROOT, 'src/components/billing/ReceiptPreviewModal.tsx'),
+    'utf8'
+  );
+  assert.match(previewModal, /shareReceiptImage/);
+  assert.doesNotMatch(previewModal, /buildThermalReceiptText/);
+});
+
+test('Bill Display Rules: Shows only bill counting number and hides owner waiter name', async () => {
+  assert.equal(fmt.formatBillCountNumber('RP-2612-0001'), '1');
+  assert.equal(fmt.formatBillCountNumber('RP-F-2612-0042'), '42');
+  assert.equal(fmt.formatBillCountNumber('61462'), '61462');
+
+  const invOwnerGenerated = makeBaseInvoice({
+    invoice_number: 'RP-2612-0007',
+    waiter_name_snapshot: 'Ramesh Patil',
+    hide_waiter: true,
+  });
+  const text1 = fmt.buildThermalReceiptText(invOwnerGenerated, 80);
+  assert.match(text1, /Bill No: 7\b/);
+  assert.doesNotMatch(text1, /RP-2612-0007/);
+  assert.doesNotMatch(text1, /Waiter:/);
+
+  const invOwnerSnapshot = makeBaseInvoice({
+    invoice_number: 'RP-F-2612-0012',
+    waiter_name_snapshot: 'Ramesh Patil',
+    business_snapshot: {
+      ...makeBaseInvoice().business_snapshot,
+      owner_name: 'Ramesh Patil',
+    },
+  });
+  const html2 = await fmt.buildPrintableInvoiceHtml(invOwnerSnapshot, 80);
+  assert.match(html2, /Bill No: 12</);
+  assert.doesNotMatch(html2, /RP-F-2612-0012/);
+  assert.doesNotMatch(html2, /Waiter:/);
+
+  const m24 = fs.readFileSync(
+    path.join(ROOT, 'supabase/migrations/202612040024_skip_owner_waiter_on_bills.sql'),
+    'utf8'
+  );
+  assert.match(m24, /CASE WHEN v_caller_role = 'owner'::public\.app_role THEN NULL ELSE auth\.uid\(\) END/);
+  assert.match(m24, /v_caller_role <> 'owner'::public\.app_role/);
 });

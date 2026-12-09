@@ -146,7 +146,7 @@ export function ExpensesPage() {
       {/* Filters & Total Summary */}
       <div className="grid gap-3 lg:grid-cols-12">
         <Card className="lg:col-span-9">
-          <CardContent className="grid gap-3 p-4 sm:grid-cols-4">
+          <CardContent className="grid grid-cols-1 gap-3 p-4 sm:grid-cols-2 xl:grid-cols-4">
             <div className="relative">
               <Search className="pointer-events-none absolute left-3 top-3.5 h-4 w-4 text-muted-foreground" />
               <Input
@@ -224,7 +224,7 @@ export function ExpensesPage() {
                   </p>
                 </div>
 
-                <div className="flex items-center gap-3">
+                <div className="flex items-center justify-between gap-3 border-t pt-2 sm:border-t-0 sm:pt-0">
                   <span className="text-base font-bold tabular-nums">{formatINR(exp.amount)}</span>
                   {canManage && (
                     <div className="flex gap-1">

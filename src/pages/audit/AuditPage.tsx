@@ -102,7 +102,7 @@ export function AuditPage() {
               </CardHeader>
               <CardContent className="grid gap-2 text-xs sm:grid-cols-2">
                 {log.old_values && (
-                  <div className="rounded-lg bg-secondary/50 p-2.5">
+                  <div className="min-w-0 rounded-lg bg-secondary/50 p-2.5">
                     <p className="mb-1 font-semibold text-muted-foreground">Previous</p>
                     <pre className="overflow-x-auto font-mono text-[11px]">
                       {JSON.stringify(log.old_values, null, 2)}
@@ -110,7 +110,7 @@ export function AuditPage() {
                   </div>
                 )}
                 {log.new_values && (
-                  <div className="rounded-lg bg-secondary/50 p-2.5">
+                  <div className="min-w-0 rounded-lg bg-secondary/50 p-2.5">
                     <p className="mb-1 font-semibold text-muted-foreground">Recorded / New</p>
                     <pre className="overflow-x-auto font-mono text-[11px]">
                       {JSON.stringify(log.new_values, null, 2)}

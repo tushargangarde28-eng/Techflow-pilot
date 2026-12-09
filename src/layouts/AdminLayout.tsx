@@ -122,23 +122,23 @@ export function AdminLayout() {
 
       {/* Main Content */}
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 flex h-16 items-center justify-between border-b bg-card/95 px-4 backdrop-blur lg:px-6">
-          <div className="flex items-center gap-3">
-            <div className="flex items-center gap-2 lg:hidden">
-              <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary text-primary-foreground">
+        <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-2 border-b bg-card/95 px-4 safe-top backdrop-blur lg:px-6">
+          <div className="flex min-w-0 flex-1 items-center gap-3">
+            <div className="flex min-w-0 items-center gap-2 lg:hidden">
+              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground">
                 <ShieldCheck className="h-4 w-4" />
               </div>
-              <span className="text-sm font-bold">Techflow Pilot Admin</span>
+              <span className="truncate text-sm font-bold">Techflow Pilot Admin</span>
             </div>
-            <div className="hidden lg:block">
-              <p className="text-sm font-semibold">Techflow Pilot Control Center</p>
-              <p className="text-xs text-muted-foreground">
+            <div className="hidden min-w-0 lg:block">
+              <p className="truncate text-sm font-semibold">Techflow Pilot Control Center</p>
+              <p className="truncate text-xs text-muted-foreground">
                 Run Your Restaurant Smarter • Tenant Operational Data Isolated
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center gap-2">
             <NetworkStatusPill isOnline={isOnline} />
             {hasPosMembership && (
               <Button

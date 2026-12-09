@@ -51,6 +51,21 @@ export function resolveInvoiceTemplate(
   };
 }
 
+export function formatBillCountNumber(invoiceNumber: string): string {
+  const trimmed = (invoiceNumber ?? '').trim();
+  if (!trimmed) return '';
+  const dashMatch = trimmed.match(/^(?:.*-)(\d+)$/);
+  if (dashMatch) {
+    const num = parseInt(dashMatch[1], 10);
+    return Number.isFinite(num) ? String(num) : dashMatch[1];
+  }
+  if (/^\d+$/.test(trimmed)) {
+    const num = parseInt(trimmed, 10);
+    return Number.isFinite(num) ? String(num) : trimmed;
+  }
+  return trimmed;
+}
+
 export function formatReceiptQty(qty: number): string {
   const num = Number(qty ?? 0);
   if (!Number.isFinite(num)) return '0';
@@ -226,7 +241,7 @@ export interface ReceiptDisplayModel {
 
 export function buildReceiptDisplayModel(
   invoice: Invoice,
-  options?: { isReprint?: boolean }
+  options?: { isReprint?: boolean; hideWaiter?: boolean; ownerName?: string | null }
 ): ReceiptDisplayModel {
   const biz = invoice.business_snapshot ?? {};
   const tpl = resolveInvoiceTemplate(biz.invoice_template);
@@ -254,6 +269,13 @@ export function buildReceiptDisplayModel(
     (orderType === 'dine_in' && invoice.table_number_snapshot ? 1 : null);
 
   const rawWaiter = invoice.waiter_name_snapshot || invoice.order?.waiter?.full_name || null;
+  const ownerNameNormalized = (options?.ownerName ?? biz.owner_name ?? '').trim().toLowerCase();
+  const waiterMatchesOwner =
+    Boolean(rawWaiter) &&
+    Boolean(ownerNameNormalized) &&
+    rawWaiter!.trim().toLowerCase() === ownerNameNormalized;
+  const shouldHideWaiter =
+    Boolean(options?.hideWaiter) || Boolean(invoice.hide_waiter) || waiterMatchesOwner;
 
   const isReprint = Boolean(
     options?.isReprint !== undefined ? options.isReprint : (invoice.print_count ?? 0) > 0
@@ -319,7 +341,7 @@ export function buildReceiptDisplayModel(
     logoUrl: safeLogoUrl,
     isReprint,
     isCancelled: invoice.status === 'cancelled' || invoice.status === 'refunded',
-    billNo: invoice.invoice_number,
+    billNo: formatBillCountNumber(invoice.invoice_number),
     billScopeLabel: (invoice.bill_scope as BillScope).toUpperCase(),
     dateText: date,
     timeText: time,
@@ -329,7 +351,7 @@ export function buildReceiptDisplayModel(
         : null,
     coversText:
       tpl.show_covers && rawCovers !== null && rawCovers > 0 ? String(rawCovers) : null,
-    waiterText: tpl.show_waiter && rawWaiter ? rawWaiter.toUpperCase() : null,
+    waiterText: tpl.show_waiter && !shouldHideWaiter && rawWaiter ? rawWaiter.toUpperCase() : null,
     orderTypeText,
     orderNumberText: tpl.show_table_or_order ? invoice.order?.order_number ?? null : null,
     customerText,
@@ -343,7 +365,10 @@ export function buildReceiptDisplayModel(
     serviceChargeAmount: Number(invoice.service_charge_amount ?? 0),
     totalAmount: Number(invoice.total_amount ?? 0),
     paidAmount: Number(invoice.paid_amount ?? 0),
-    balanceAmount: Number(invoice.balance_amount ?? 0),
+    balanceAmount: Number(
+      invoice.balance_amount ??
+        Math.max(0, Number(invoice.total_amount ?? 0) - Number(invoice.paid_amount ?? 0))
+    ),
     paymentStatus: invoice.status.replace('_', ' ').toUpperCase(),
     paymentDetails,
     showTaxBreakdown: tpl.show_tax_breakdown,
@@ -547,7 +572,7 @@ export function buildThermalReceiptText(
       lines.push(twoCol('Paid', formatMoneyRupee(model.paidAmount, 'Rs.'), width));
     }
     if (model.balanceAmount > 0) {
-      lines.push(twoCol('Balance Due', formatMoneyRupee(model.balanceAmount, 'Rs.'), width));
+      lines.push(twoCol('Balance Due (Baki)', formatMoneyRupee(model.balanceAmount, 'Rs.'), width));
     }
     for (const detail of model.paymentDetails) {
       lines.push(detail.slice(0, width));
@@ -961,7 +986,7 @@ export async function buildPrintableInvoiceHtml(
             }
             ${
               model.balanceAmount > 0
-                ? `<tr><td class="bold">Balance Due</td><td class="amt bold">${escapeHtml(formatMoneyRupee(model.balanceAmount))}</td></tr>`
+                ? `<tr><td class="bold">Balance Due (<strong>Baki</strong>)</td><td class="amt bold">${escapeHtml(formatMoneyRupee(model.balanceAmount))}</td></tr>`
                 : ''
             }
           </table>`

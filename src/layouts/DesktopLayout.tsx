@@ -60,13 +60,19 @@ export function DesktopLayout() {
           sidebarCollapsed ? 'w-20' : 'w-64'
         )}
       >
-        <div className="flex h-16 items-center justify-between border-b px-4">
-          <BrandMark compact={sidebarCollapsed} />
+        <div
+          className={cn(
+            'flex h-16 items-center border-b',
+            sidebarCollapsed ? 'justify-center px-2' : 'justify-between gap-2 px-4'
+          )}
+        >
+          {!sidebarCollapsed && <BrandMark />}
           <button
             type="button"
             onClick={toggleSidebar}
             aria-label={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-            className="rounded-lg p-1.5 text-muted-foreground hover:bg-secondary hover:text-foreground"
+            title={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+            className="rounded-lg p-2 text-muted-foreground hover:bg-secondary hover:text-foreground"
           >
             {sidebarCollapsed ? <ChevronRight className="h-4 w-4" /> : <ChevronLeft className="h-4 w-4" />}
           </button>
@@ -80,6 +86,7 @@ export function DesktopLayout() {
                 key={item.to}
                 to={item.to}
                 end={item.to === '/'}
+                title={sidebarCollapsed ? item.label : undefined}
                 className={({ isActive }) =>
                   cn(
                     'flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors',
@@ -134,6 +141,7 @@ export function DesktopLayout() {
             className={cn('w-full', sidebarCollapsed ? 'px-0 justify-center' : 'justify-start')}
             onClick={handleSignOut}
             disabled={signingOut}
+            title={sidebarCollapsed ? 'Sign Out' : undefined}
           >
             <LogOut className="h-4 w-4 shrink-0" />
             {!sidebarCollapsed && <span>{signingOut ? 'Signing out...' : 'Sign Out'}</span>}
@@ -143,8 +151,8 @@ export function DesktopLayout() {
 
       {/* Main Content Workspace */}
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 flex h-16 items-center justify-between border-b bg-card/95 px-6 backdrop-blur">
-          <div className="flex items-center gap-3">
+        <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-3 border-b bg-card/95 px-4 backdrop-blur lg:px-6">
+          <div className="flex min-w-0 flex-1 items-center gap-3">
             {hasMultipleBusinesses ? (
               <Select
                 aria-label="Active Business Workspace"
@@ -159,11 +167,11 @@ export function DesktopLayout() {
                 ))}
               </Select>
             ) : (
-              <h1 className="text-base font-semibold text-foreground">
+              <h1 className="truncate text-base font-semibold text-foreground">
                 {context?.business?.name ?? 'Techflow Pilot'}
               </h1>
             )}
-            <span className="hidden text-xs text-muted-foreground sm:inline">
+            <span className="hidden truncate text-xs text-muted-foreground md:inline">
               {context?.business
                 ? [context.business.village_city, context.business.district]
                     .filter(Boolean)
@@ -172,7 +180,7 @@ export function DesktopLayout() {
             </span>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex shrink-0 items-center gap-2.5 lg:gap-3">
             <NetworkStatusPill isOnline={isOnline} />
             {role && (
               <div className="hidden items-center gap-1.5 rounded-lg border bg-secondary/40 px-2.5 py-1 text-xs font-medium md:flex">

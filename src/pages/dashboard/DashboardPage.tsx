@@ -124,48 +124,50 @@ export function DashboardPage() {
         <div className="grid grid-cols-2 gap-2.5">
           <Link
             to="/tables"
-            className="rounded-2xl border border-emerald-200 bg-emerald-50/60 p-3.5 dark:border-emerald-800 dark:bg-emerald-950/30"
+            className="flex flex-col justify-between rounded-2xl border border-emerald-200 bg-emerald-50/60 p-3.5 dark:border-emerald-800 dark:bg-emerald-950/30"
           >
             <p className="text-xs font-medium text-emerald-800 dark:text-emerald-300">
               Available Tables
             </p>
-            <p className="mt-1 text-2xl font-bold text-emerald-700 dark:text-emerald-300 tabular-nums">
+            <p className="mt-1.5 text-2xl font-bold text-emerald-700 dark:text-emerald-300 tabular-nums">
               {data?.table_counts.available ?? 0}
             </p>
           </Link>
 
           <Link
             to="/tables"
-            className="rounded-2xl border border-red-200 bg-red-50/60 p-3.5 dark:border-red-800 dark:bg-red-950/30"
+            className="flex flex-col justify-between rounded-2xl border border-red-200 bg-red-50/60 p-3.5 dark:border-red-800 dark:bg-red-950/30"
           >
             <p className="text-xs font-medium text-red-800 dark:text-red-300">
               Occupied Tables
             </p>
-            <p className="mt-1 text-2xl font-bold text-red-700 dark:text-red-300 tabular-nums">
+            <p className="mt-1.5 text-2xl font-bold text-red-700 dark:text-red-300 tabular-nums">
               {(data?.table_counts.occupied ?? 0) + (data?.table_counts.bill_pending ?? 0)}
             </p>
           </Link>
 
           <Link
             to="/billing"
-            className="rounded-2xl border border-amber-200 bg-amber-50/60 p-3.5 dark:border-amber-800 dark:bg-amber-950/30"
+            className="flex flex-col justify-between rounded-2xl border border-amber-200 bg-amber-50/60 p-3.5 dark:border-amber-800 dark:bg-amber-950/30"
           >
             <p className="text-xs font-medium text-amber-800 dark:text-amber-300">
               Pending Bills
             </p>
-            <p className="mt-1 text-lg font-bold text-amber-700 dark:text-amber-300 tabular-nums">
+            <p className="mt-1.5 text-xl font-bold text-amber-700 dark:text-amber-300 tabular-nums">
               {formatINR(data?.pending_payments ?? 0)}
             </p>
           </Link>
 
-          <div className="rounded-2xl border bg-card p-3.5">
+          <div className="flex flex-col justify-between rounded-2xl border bg-card p-3.5">
             <p className="text-xs font-medium text-muted-foreground">Food / Bar</p>
-            <p className="mt-1 text-xs font-semibold tabular-nums">
-              Food: {formatINR(data?.food_sales ?? 0)}
-            </p>
-            <p className="text-xs font-semibold text-amber-600 tabular-nums">
-              Bar: {formatINR(data?.liquor_sales ?? 0)}
-            </p>
+            <div className="mt-1.5 space-y-0.5 tabular-nums">
+              <p className="text-sm font-bold text-foreground">
+                Food: {formatINR(data?.food_sales ?? 0)}
+              </p>
+              <p className="text-xs font-semibold text-amber-600">
+                Bar: {formatINR(data?.liquor_sales ?? 0)}
+              </p>
+            </div>
           </div>
         </div>
 
@@ -329,11 +331,11 @@ export function DashboardPage() {
 
       {/* Primary KPI Grid */}
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Card>
+        <Card className="flex flex-col justify-between">
           <CardHeader className="pb-2">
-            <CardDescription className="flex items-center justify-between">
+            <CardDescription className="flex items-center justify-between gap-2">
               <span>Today&apos;s Total Sales</span>
-              <IndianRupee className="h-4 w-4 text-primary" />
+              <IndianRupee className="h-4 w-4 shrink-0 text-primary" />
             </CardDescription>
             <CardTitle className="text-xl font-bold tabular-nums">
               {dashQuery.isLoading ? '...' : formatINR(data?.today_total_sales ?? 0)}
@@ -344,27 +346,27 @@ export function DashboardPage() {
           </CardContent>
         </Card>
 
-        <Card>
+        <Card className="flex flex-col justify-between">
           <CardHeader className="pb-2">
-            <CardDescription className="flex items-center justify-between">
+            <CardDescription className="flex items-center justify-between gap-2">
               <span>Food vs Liquor</span>
-              <Utensils className="h-4 w-4 text-emerald-600" />
+              <Utensils className="h-4 w-4 shrink-0 text-emerald-600" />
             </CardDescription>
-            <CardTitle className="text-base font-bold tabular-nums">
+            <CardTitle className="text-xl font-bold tabular-nums">
               {formatINR(data?.food_sales ?? 0)}
             </CardTitle>
           </CardHeader>
           <CardContent className="flex items-center gap-1.5 text-xs text-muted-foreground tabular-nums">
-            <Wine className="h-3.5 w-3.5 text-amber-600" />
+            <Wine className="h-3.5 w-3.5 shrink-0 text-amber-600" />
             Bar: {formatINR(data?.liquor_sales ?? 0)}
           </CardContent>
         </Card>
 
-        <Card>
+        <Card className="flex flex-col justify-between">
           <CardHeader className="pb-2">
-            <CardDescription className="flex items-center justify-between">
+            <CardDescription className="flex items-center justify-between gap-2">
               <span>Live Tables</span>
-              <Grid2X2 className="h-4 w-4 text-primary" />
+              <Grid2X2 className="h-4 w-4 shrink-0 text-primary" />
             </CardDescription>
             <CardTitle className="text-xl font-bold tabular-nums">
               {data?.table_counts.occupied ?? 0} / {data?.table_counts.total ?? 0}
@@ -376,11 +378,11 @@ export function DashboardPage() {
           </CardContent>
         </Card>
 
-        <Card>
+        <Card className="flex flex-col justify-between">
           <CardHeader className="pb-2">
-            <CardDescription className="flex items-center justify-between">
+            <CardDescription className="flex items-center justify-between gap-2">
               <span>Pending Payments</span>
-              <Wallet className="h-4 w-4 text-amber-600" />
+              <Wallet className="h-4 w-4 shrink-0 text-amber-600" />
             </CardDescription>
             <CardTitle className="text-xl font-bold tabular-nums text-amber-600">
               {dashQuery.isLoading ? '...' : formatINR(data?.pending_payments ?? 0)}
@@ -394,11 +396,11 @@ export function DashboardPage() {
 
       {/* Secondary Financial & Stock Row */}
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-        <Card>
+        <Card className="flex flex-col justify-between">
           <CardHeader className="pb-2">
-            <CardDescription className="flex items-center justify-between">
+            <CardDescription className="flex items-center justify-between gap-2">
               <span>Today&apos;s Expenses</span>
-              <Wallet className="h-4 w-4 text-destructive" />
+              <Wallet className="h-4 w-4 shrink-0 text-destructive" />
             </CardDescription>
             <CardTitle className="text-lg font-bold tabular-nums">
               {formatINR(data?.today_expenses ?? 0)}
@@ -409,11 +411,11 @@ export function DashboardPage() {
           </CardContent>
         </Card>
 
-        <Card>
+        <Card className="flex flex-col justify-between">
           <CardHeader className="pb-2">
-            <CardDescription className="flex items-center justify-between">
+            <CardDescription className="flex items-center justify-between gap-2">
               <span>Est. Gross Profit (Today)</span>
-              <TrendingUp className="h-4 w-4 text-success" />
+              <TrendingUp className="h-4 w-4 shrink-0 text-success" />
             </CardDescription>
             <CardTitle className="text-lg font-bold tabular-nums text-success">
               {hasPermission('reports.view_financial')
@@ -426,11 +428,11 @@ export function DashboardPage() {
           </CardContent>
         </Card>
 
-        <Card>
+        <Card className="flex flex-col justify-between">
           <CardHeader className="pb-2">
-            <CardDescription className="flex items-center justify-between">
+            <CardDescription className="flex items-center justify-between gap-2">
               <span>Low-Stock Alerts</span>
-              <AlertTriangle className="h-4 w-4 text-amber-600" />
+              <AlertTriangle className="h-4 w-4 shrink-0 text-amber-600" />
             </CardDescription>
             <CardTitle className="text-lg font-bold tabular-nums">
               {data?.low_stock_items.length ?? 0} Item(s)
@@ -536,7 +538,7 @@ export function DashboardPage() {
               </Button>
             )}
           </CardHeader>
-          <CardContent className="space-y-2.5">
+          <CardContent className="max-h-64 space-y-2.5 overflow-y-auto">
             {dashMsg && (
               <div
                 className={`rounded-lg px-3 py-2 text-xs font-medium ${
@@ -601,7 +603,7 @@ export function DashboardPage() {
             <CardTitle>Recent Bills</CardTitle>
             <CardDescription>Latest issued invoices</CardDescription>
           </CardHeader>
-          <CardContent className="space-y-2.5">
+          <CardContent className="max-h-64 space-y-2.5 overflow-y-auto">
             {(data?.recent_bills ?? []).length === 0 ? (
               <p className="text-sm text-muted-foreground">
                 No invoices generated yet.
@@ -610,16 +612,16 @@ export function DashboardPage() {
               data!.recent_bills.map((bill) => (
                 <div
                   key={bill.id}
-                  className="flex items-center justify-between rounded-xl border p-2.5 text-sm"
+                  className="flex items-center justify-between gap-2 rounded-xl border p-2.5 text-sm"
                 >
-                  <div>
-                    <p className="font-semibold">{bill.invoice_number}</p>
-                    <p className="text-xs text-muted-foreground">
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate font-semibold">{bill.invoice_number}</p>
+                    <p className="truncate text-xs text-muted-foreground">
                       {bill.table_number_snapshot ? `Table ${bill.table_number_snapshot} • ` : ''}
                       {formatDateTime(bill.issued_at)}
                     </p>
                   </div>
-                  <div className="text-right">
+                  <div className="shrink-0 text-right">
                     <p className="font-bold tabular-nums">{formatINR(bill.total_amount)}</p>
                     <Badge variant="outline" className="text-[10px] capitalize">
                       {bill.status.replace('_', ' ')}

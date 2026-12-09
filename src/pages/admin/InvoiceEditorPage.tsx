@@ -4,6 +4,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   ArrowLeft,
   Building2,
+  Clock3,
   Eye,
   Pencil,
   Percent,
@@ -94,6 +95,7 @@ export function InvoiceEditorPage() {
   const [pricesIncludeTax, setPricesIncludeTax] = useState(false);
   const [taxLabelMode, setTaxLabelMode] = useState<'cgst_sgst' | 'gst_single'>('cgst_sgst');
   const [discountEnabled, setDiscountEnabled] = useState(true);
+  const [bakiEnabled, setBakiEnabled] = useState(true);
   const [showLogo, setShowLogo] = useState(false);
 
   // Preserved background business settings (not shown as extra clutter)
@@ -170,12 +172,14 @@ export function InvoiceEditorPage() {
 
     const isGstOn = settings?.gst_enabled ?? true;
     const isDiscountOn = settings?.discount_enabled ?? true;
+    const isBakiOn = settings?.baki_enabled ?? true;
     setGstEnabled(isGstOn);
     setFoodTax(String(settings?.default_food_tax_percent ?? (isGstOn ? 5 : 0)));
     setLiquorTax(String(settings?.default_liquor_tax_percent ?? 0));
     setPricesIncludeTax(Boolean(settings?.prices_include_tax));
     setTaxLabelMode(resolvedTpl.tax_label_mode);
     setDiscountEnabled(isDiscountOn);
+    setBakiEnabled(isBakiOn);
     setShowLogo(Boolean(resolvedTpl.show_logo));
 
     setPreserved({
@@ -258,6 +262,7 @@ export function InvoiceEditorPage() {
         defaultLiquorTaxPercent: gstEnabled ? Math.max(0, Number(liquorTax) || 0) : 0,
         gstEnabled,
         discountEnabled,
+        bakiEnabled,
         serviceChargePercent: preserved.serviceChargePct,
         pricesIncludeTax: gstEnabled ? pricesIncludeTax : false,
         allowCombinedFoodLiquorBill: preserved.allowCombinedBill,
@@ -683,12 +688,12 @@ export function InvoiceEditorPage() {
               )}
             </Card>
 
-            {/* Simple GST & Discount On/Off Buttons */}
+            {/* Simple GST, Discount & Baki On/Off Buttons */}
             <Card>
               <CardHeader>
-                <CardTitle className="text-lg">GST &amp; Discount Controls</CardTitle>
+                <CardTitle className="text-lg">GST, Discount &amp; Baki Controls</CardTitle>
                 <CardDescription>
-                  Turn GST calculation or Discounts on or off for this hotel.
+                  Turn GST calculation, Bill Discounts, or Baki (Pending Bill) on or off for this hotel.
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-4">
@@ -790,6 +795,29 @@ export function InvoiceEditorPage() {
                     onClick={() => setDiscountEnabled((v) => !v)}
                   >
                     {discountEnabled ? 'Discount: ON' : 'Discount: OFF'}
+                  </Button>
+                </div>
+
+                {/* 3. Allow Baki (Bill is Pending) Button/Switch */}
+                <div className="flex items-center justify-between gap-3 rounded-xl border p-4">
+                  <div className="flex items-start gap-2.5">
+                    <Clock3 className="mt-0.5 h-4 w-4 text-amber-600 shrink-0" />
+                    <div>
+                      <p className="text-sm font-semibold">Allow Baki (Bill is Pending)</p>
+                      <p className="text-xs text-muted-foreground">
+                        {bakiEnabled
+                          ? 'POS Billing shows the "Baki (Bill is Pending)" option when generating bills.'
+                          : 'Baki disabled — bills cannot be marked as Baki during generation.'}
+                      </p>
+                    </div>
+                  </div>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant={bakiEnabled ? 'default' : 'outline'}
+                    onClick={() => setBakiEnabled((v) => !v)}
+                  >
+                    {bakiEnabled ? 'Baki: ON' : 'Baki: OFF'}
                   </Button>
                 </div>
 

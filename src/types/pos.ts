@@ -145,6 +145,7 @@ export interface BusinessSettings {
   default_liquor_tax_percent: number;
   gst_enabled?: boolean;
   discount_enabled?: boolean;
+  baki_enabled?: boolean;
   service_charge_percent?: number;
   prices_include_tax: boolean;
   allow_combined_food_liquor_bill: boolean;
@@ -305,6 +306,7 @@ export interface Invoice {
   invoice_number: string;
   bill_scope: BillScope;
   status: InvoiceStatus;
+  is_baki?: boolean;
   subtotal: number;
   discount_amount: number;
   discount_reason: string | null;
@@ -319,9 +321,11 @@ export interface Invoice {
   order_type_snapshot?: string | null;
   print_count?: number;
   last_printed_at?: string | null;
+  hide_waiter?: boolean;
   business_snapshot: {
     name?: string;
     legal_name?: string | null;
+    owner_name?: string | null;
     logo_url?: string | null;
     address_line?: string;
     village_city?: string;
@@ -352,6 +356,7 @@ export interface Invoice {
     id: string;
     order_number: string;
     order_type: OrderType;
+    assigned_waiter_id?: string | null;
     covers?: number | null;
     waiter?: { id: string; full_name: string } | null;
   } | null;

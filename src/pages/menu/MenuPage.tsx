@@ -375,12 +375,12 @@ export function MenuPage() {
         </div>
       </div>
 
-      <div className="flex flex-wrap gap-1.5">
+      <div className="flex gap-1.5 overflow-x-auto no-scrollbar pb-1 sm:flex-wrap">
         <button
           type="button"
           onClick={() => setCategoryFilter('all')}
           className={cn(
-            'rounded-full border px-3 py-1 text-xs font-medium',
+            'shrink-0 rounded-full border px-3 py-1 text-xs font-medium',
             categoryFilter === 'all'
               ? 'border-primary bg-primary/10 text-primary font-semibold'
               : 'bg-card text-muted-foreground'
@@ -389,12 +389,12 @@ export function MenuPage() {
           All Categories ({items.length})
         </button>
         {visibleCategories.map((c) => (
-          <div key={c.id} className="inline-flex items-center gap-1">
+          <div key={c.id} className="inline-flex shrink-0 items-center gap-1">
             <button
               type="button"
               onClick={() => setCategoryFilter(c.id)}
               className={cn(
-                'rounded-full border px-3 py-1 text-xs font-medium',
+                'shrink-0 rounded-full border px-3 py-1 text-xs font-medium',
                 categoryFilter === c.id
                   ? 'border-primary bg-primary/10 text-primary font-semibold'
                   : 'bg-card text-muted-foreground'
@@ -445,10 +445,10 @@ export function MenuPage() {
       ) : (
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {filteredItems.map((item) => (
-            <Card key={item.id} className={cn(!item.is_available && 'opacity-70')}>
+            <Card key={item.id} className={cn('flex flex-col justify-between', !item.is_available && 'opacity-70')}>
               <CardHeader className="pb-2">
                 <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0">
+                  <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-1.5">
                       {item.billing_category === 'liquor' ? (
                         <Wine className="h-4 w-4 shrink-0 text-amber-600" />
@@ -462,12 +462,12 @@ export function MenuPage() {
                       )}
                       <CardTitle className="truncate text-base">{item.name}</CardTitle>
                     </div>
-                    <CardDescription className="mt-0.5">
+                    <CardDescription className="mt-0.5 truncate">
                       {categoryNameMap.get(item.category_id) ?? 'Uncategorized'} • /{item.unit}
                     </CardDescription>
                   </div>
 
-                  <div className="flex items-center gap-1.5">
+                  <div className="flex shrink-0 items-center gap-1.5">
                     {item.is_draft && <Badge variant="warning">Draft</Badge>}
                     <Badge variant={item.billing_category === 'liquor' ? 'warning' : 'secondary'}>
                       {item.billing_category === 'liquor' ? 'Bar' : 'Food'}

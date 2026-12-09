@@ -159,6 +159,7 @@ export async function updateBusinessSettings(
       | 'default_liquor_tax_percent'
       | 'gst_enabled'
       | 'discount_enabled'
+      | 'baki_enabled'
       | 'service_charge_percent'
       | 'prices_include_tax'
       | 'allow_combined_food_liquor_bill'

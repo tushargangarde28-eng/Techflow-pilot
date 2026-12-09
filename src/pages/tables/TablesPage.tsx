@@ -183,7 +183,7 @@ export function TablesPage() {
 
       {/* Section Filter Chips */}
       {sections.length > 2 && (
-        <div className={cn('flex gap-1.5', isMobile ? 'overflow-x-auto pb-1' : 'flex-wrap')}>
+        <div className={cn('flex gap-1.5', isMobile ? 'overflow-x-auto no-scrollbar pb-1' : 'flex-wrap')}>
           {sections.map((sec) => (
             <button
               key={sec}
@@ -202,9 +202,9 @@ export function TablesPage() {
         </div>
       )}
 
-      {/* Tables Grid (2-column compact visual grid on mobile, 3-4 cols on desktop) */}
+      {/* Tables Grid (2-column compact visual grid on mobile, 2-4 cols on tablet/desktop) */}
       {tablesQuery.isLoading ? (
-        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-4">
+        <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-3 xl:grid-cols-4">
           {Array.from({ length: 8 }).map((_, idx) => (
             <div key={idx} className="h-28 animate-pulse rounded-2xl border bg-card" />
           ))}
@@ -218,7 +218,7 @@ export function TablesPage() {
           No tables match the selected filter.
         </div>
       ) : (
-        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
+        <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-3 xl:grid-cols-4">
           {filteredTables.map((table) => (
             <TableCard
               key={table.id}

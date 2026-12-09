@@ -60,9 +60,11 @@ export function MobileLayout() {
   return (
     <div className="flex min-h-screen flex-col bg-background text-foreground">
       {/* Compact Mobile Top Header */}
-      <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b bg-card/95 px-3.5 safe-top backdrop-blur">
-        <BrandMark />
-        <div className="flex items-center gap-2">
+      <header className="sticky top-0 z-30 flex min-h-[3.5rem] items-center justify-between gap-2 border-b bg-card/95 px-3.5 py-1.5 safe-top backdrop-blur">
+        <div className="min-w-0 flex-1">
+          <BrandMark />
+        </div>
+        <div className="flex shrink-0 items-center gap-1.5">
           <NetworkStatusPill isOnline={isOnline} />
           <Button
             type="button"
@@ -77,8 +79,8 @@ export function MobileLayout() {
         </div>
       </header>
 
-      {/* Main Touch-Friendly Scroll Area (leaves room for bottom nav) */}
-      <main className="flex-1 px-3.5 py-4 pb-24">
+      {/* Main Touch-Friendly Scroll Area (leaves room for bottom nav + safe area) */}
+      <main className="flex-1 px-3.5 py-4 pb-[calc(5.5rem+env(safe-area-inset-bottom,0px))]">
         <Outlet />
       </main>
 
@@ -87,7 +89,7 @@ export function MobileLayout() {
         aria-label="Mobile bottom navigation"
         className="fixed bottom-0 left-0 right-0 z-40 border-t bg-card/95 safe-bottom backdrop-blur"
       >
-        <div className="grid h-16 grid-cols-5 items-stretch">
+        <div className="grid h-16 grid-flow-col auto-cols-fr items-stretch">
           {bottomItems.map((item) => {
             const Icon = item.icon;
             return (
@@ -98,13 +100,15 @@ export function MobileLayout() {
                 onClick={() => setMoreOpen(false)}
                 className={({ isActive }) =>
                   cn(
-                    'flex flex-col items-center justify-center gap-1 text-[11px] font-medium transition-colors',
+                    'flex min-w-0 flex-col items-center justify-center gap-1 px-1 text-[11px] font-medium transition-colors',
                     isActive ? 'text-primary font-semibold' : 'text-muted-foreground'
                   )
                 }
               >
-                <Icon className="h-5 w-5" />
-                <span className="truncate max-w-[64px]">{item.mobileLabel ?? item.label}</span>
+                <Icon className="h-5 w-5 shrink-0" />
+                <span className="w-full truncate text-center">
+                  {item.mobileLabel ?? item.label}
+                </span>
               </NavLink>
             );
           })}
@@ -113,11 +117,11 @@ export function MobileLayout() {
             type="button"
             onClick={() => setMoreOpen((prev) => !prev)}
             className={cn(
-              'flex flex-col items-center justify-center gap-1 text-[11px] font-medium transition-colors',
+              'flex min-w-0 flex-col items-center justify-center gap-1 px-1 text-[11px] font-medium transition-colors',
               moreOpen || isMoreRouteActive ? 'text-primary font-semibold' : 'text-muted-foreground'
             )}
           >
-            {moreOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+            {moreOpen ? <X className="h-5 w-5 shrink-0" /> : <Menu className="h-5 w-5 shrink-0" />}
             <span>More</span>
           </button>
         </div>
@@ -125,13 +129,14 @@ export function MobileLayout() {
 
       {/* Mobile "More" Bottom Sheet */}
       {moreOpen && (
-        <div className="fixed inset-0 z-30 flex flex-col justify-end bg-slate-950/50 pb-16">
+        <div className="fixed inset-0 z-[35] flex flex-col justify-end bg-slate-950/50 pb-[calc(4rem+env(safe-area-inset-bottom,0px))]">
           <div
             className="flex-1"
             onClick={() => setMoreOpen(false)}
             aria-hidden="true"
           />
-          <div className="max-h-[82vh] overflow-y-auto rounded-t-2xl border-t bg-card p-4 shadow-2xl space-y-4">
+          <div className="max-h-[82dvh] overflow-y-auto rounded-t-2xl border-t bg-card p-4 shadow-2xl space-y-4">
+            <div className="mx-auto h-1 w-10 rounded-full bg-border" aria-hidden="true" />
             <div className="flex items-center justify-between rounded-xl bg-secondary/60 p-3">
               <div className="min-w-0">
                 <p className="truncate text-sm font-semibold">

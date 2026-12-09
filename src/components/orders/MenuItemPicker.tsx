@@ -10,6 +10,7 @@ interface MenuItemPickerProps {
   items: MenuItem[];
   stagedItems: Record<string, number>;
   onChangeQuantity: (menuItemId: string, nextQty: number) => void;
+  singleColumn?: boolean;
 }
 
 export function MenuItemPicker({
@@ -17,6 +18,7 @@ export function MenuItemPicker({
   items,
   stagedItems,
   onChangeQuantity,
+  singleColumn = false,
 }: MenuItemPickerProps) {
   const [search, setSearch] = useState('');
   const [billingFilter, setBillingFilter] = useState<'all' | BillingCategory>('all');
@@ -80,12 +82,12 @@ export function MenuItemPicker({
       </div>
 
       {/* Category Chips */}
-      <div className="flex flex-wrap gap-1.5">
+      <div className="flex gap-1.5 overflow-x-auto no-scrollbar pb-0.5 sm:flex-wrap">
         <button
           type="button"
           onClick={() => setCategoryId('all')}
           className={cn(
-            'rounded-full border px-3 py-1 text-xs font-medium transition-colors',
+            'shrink-0 rounded-full border px-3 py-1 text-xs font-medium transition-colors',
             categoryId === 'all'
               ? 'border-primary bg-primary text-primary-foreground'
               : 'bg-card text-muted-foreground hover:bg-secondary'
@@ -99,7 +101,7 @@ export function MenuItemPicker({
             type="button"
             onClick={() => setCategoryId(cat.id)}
             className={cn(
-              'rounded-full border px-3 py-1 text-xs font-medium transition-colors',
+              'shrink-0 rounded-full border px-3 py-1 text-xs font-medium transition-colors',
               categoryId === cat.id
                 ? 'border-primary bg-primary text-primary-foreground'
                 : 'bg-card text-muted-foreground hover:bg-secondary'
@@ -116,7 +118,12 @@ export function MenuItemPicker({
           No matching available items found.
         </div>
       ) : (
-        <div className="grid max-h-[340px] gap-2 overflow-y-auto pr-1 sm:grid-cols-2">
+        <div
+          className={cn(
+            'grid max-h-[340px] gap-2 overflow-y-auto pr-1',
+            !singleColumn && 'sm:grid-cols-2'
+          )}
+        >
           {filteredItems.map((item) => {
             const qty = stagedItems[item.id] ?? 0;
             return (

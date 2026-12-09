@@ -259,22 +259,30 @@ export function TableOrderModal({
               }
             />
 
-            <div className="grid gap-2 sm:grid-cols-4">
-              <div className="sm:col-span-3">
+            <div className="grid gap-2.5 sm:grid-cols-4 sm:items-end">
+              <div className="space-y-1 sm:col-span-3">
+                <label htmlFor="table-order-notes" className="text-xs font-medium text-muted-foreground">
+                  Order Notes
+                </label>
                 <Input
-                  placeholder="Order notes (e.g., Jain, less spicy, bar counter)"
+                  id="table-order-notes"
+                  placeholder="e.g., Jain, less spicy, bar counter"
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
                 />
               </div>
-              <div>
+              <div className="space-y-1">
+                <label htmlFor="table-order-covers" className="text-xs font-medium text-muted-foreground">
+                  Guests / Covers
+                </label>
                 <Input
+                  id="table-order-covers"
                   type="number"
                   min={1}
                   max={99}
                   value={covers}
                   onChange={(e) => setCovers(e.target.value)}
-                  placeholder="Covers"
+                  placeholder="1"
                   title="Number of guests / covers"
                 />
               </div>

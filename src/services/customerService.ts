@@ -1,4 +1,5 @@
 import { requireSupabase } from '@/supabase/client';
+import { annotateInvoicesOwnerWaiter } from '@/services/billingService';
 import type { Customer, Invoice } from '@/types/pos';
 
 export async function fetchCustomers(businessId: string): Promise<Customer[]> {
@@ -22,14 +23,16 @@ export async function fetchCustomerInvoices(params: {
   const sb = requireSupabase();
   const { data, error } = await sb
     .from('invoices')
-    .select('*, invoice_items(*), order:orders(id, order_number, order_type)')
+    .select(
+      '*, invoice_items(*), order:orders(id, order_number, order_type, assigned_waiter_id, waiter:profiles!orders_assigned_waiter_id_fkey(id, full_name))'
+    )
     .eq('business_id', params.businessId)
     .eq('customer_id', params.customerId)
     .is('deleted_at', null)
     .order('issued_at', { ascending: false })
     .limit(50);
   if (error) throw error;
-  return (data ?? []) as Invoice[];
+  return annotateInvoicesOwnerWaiter(params.businessId, (data ?? []) as Invoice[]);
 }
 
 export async function upsertCustomer(params: {

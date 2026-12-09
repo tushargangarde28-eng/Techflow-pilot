@@ -6,6 +6,7 @@ import {
   Banknote,
   Bluetooth,
   CheckCircle2,
+  Clock3,
   CloudOff,
   CreditCard,
   Eye,
@@ -30,6 +31,7 @@ import {
   fetchBillableOrders,
   fetchInvoices,
   generateInvoiceFromOrder,
+  markInvoiceAsBaki,
   ownerDeleteInvoice,
   recordInvoicePayment,
 } from '@/services/billingService';
@@ -90,7 +92,7 @@ export function BillingPage() {
 
   // Payment modal
   const [payInvoice, setPayInvoice] = useState<Invoice | null>(null);
-  const [payMethod, setPayMethod] = useState<PaymentMethod>('cash');
+  const [payMethod, setPayMethod] = useState<PaymentMethod | 'baki'>('cash');
   const [payAmount, setPayAmount] = useState('');
   const [payRef, setPayRef] = useState('');
   const [payIdempotencyKey, setPayIdempotencyKey] = useState<string>(() => crypto.randomUUID());
@@ -157,6 +159,7 @@ export function BillingPage() {
 
   const gstEnabled = settings?.gst_enabled ?? true;
   const discountEnabled = settings?.discount_enabled ?? true;
+  const bakiEnabled = settings?.baki_enabled ?? true;
 
   const previewTotals = useMemo(() => {
     const sub = scopedItems.reduce((s, it) => s + Number(it.line_subtotal), 0);
@@ -285,6 +288,26 @@ export function BillingPage() {
     },
     onError: (e) => {
       setFeedback({ type: 'err', msg: e instanceof Error ? e.message : 'Payment failed' });
+    },
+  });
+
+  const bakiMutation = useMutation({
+    mutationFn: markInvoiceAsBaki,
+    onSuccess: (_, vars) => {
+      invalidateAll();
+      const invNo = payInvoice?.invoice_number ?? '';
+      setPayInvoice(null);
+      setPayRef('');
+      setSelectedOrderId(null);
+      setSearchParams({});
+      setTab('pending');
+      setFeedback({
+        type: 'ok',
+        msg: `${invNo || vars.invoiceId} marked as Baki (bill payment pending).`,
+      });
+    },
+    onError: (e) => {
+      setFeedback({ type: 'err', msg: e instanceof Error ? e.message : 'Failed to mark Baki' });
     },
   });
 
@@ -486,7 +509,7 @@ export function BillingPage() {
         />
       ) : (
     <div className="space-y-4">
-      <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+      <div className="flex flex-col justify-between gap-3 lg:flex-row lg:items-center">
         <div>
           <div className="flex flex-wrap items-center gap-2">
             <h2 className="text-xl font-bold tracking-tight">POS Billing</h2>
@@ -590,6 +613,7 @@ export function BillingPage() {
                   categories={menuQuery.data?.categories ?? []}
                   items={menuQuery.data?.items ?? []}
                   stagedItems={walkInStaged}
+                  singleColumn
                   onChangeQuantity={(id, qty) =>
                     setWalkInStaged((prev) => ({ ...prev, [id]: qty }))
                   }
@@ -907,20 +931,27 @@ export function BillingPage() {
             </Card>
           ) : (
             pendingInvoices.map((inv) => (
-              <Card key={inv.id} className="border-amber-300 dark:border-amber-800">
+              <Card key={inv.id} className="flex flex-col justify-between border-amber-300 dark:border-amber-800">
                 <CardHeader className="pb-2">
                   <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <CardTitle className="text-base">{inv.invoice_number}</CardTitle>
-                      <CardDescription>
+                    <div className="min-w-0">
+                      <CardTitle className="truncate text-base">{inv.invoice_number}</CardTitle>
+                      <CardDescription className="truncate">
                         {inv.table_number_snapshot
                           ? `Table ${inv.table_number_snapshot}`
                           : inv.order?.order_number ?? 'Counter'}
                       </CardDescription>
                     </div>
-                    <Badge variant="warning" className="uppercase">
-                      {inv.status.replace('_', ' ')}
-                    </Badge>
+                    <div className="flex shrink-0 items-center gap-1.5">
+                      {inv.is_baki && (
+                        <Badge variant="warning" className="uppercase">
+                          Baki
+                        </Badge>
+                      )}
+                      <Badge variant="warning" className="uppercase">
+                        {inv.status.replace('_', ' ')}
+                      </Badge>
+                    </div>
                   </div>
                 </CardHeader>
                 <CardContent className="space-y-3">
@@ -941,50 +972,55 @@ export function BillingPage() {
                     </div>
                   </div>
 
-                  <div className="flex flex-wrap gap-2">
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      onClick={() => openPreview(inv, 'preview')}
-                    >
-                      <Eye className="h-4 w-4" />
-                      Preview
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      onClick={() => handleDownloadBillPdf(inv)}
-                    >
-                      <FileDown className="h-4 w-4" />
-                      PDF
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      onClick={() => handleDirectPrint(inv)}
-                    >
-                      <Printer className="h-4 w-4" />
-                      {(inv.print_count ?? 0) > 0 ? 'Reprint' : 'Print'}
-                    </Button>
+                  <div className="space-y-2 border-t pt-2.5">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="flex-1"
+                        onClick={() => openPreview(inv, 'preview')}
+                      >
+                        <Eye className="h-4 w-4" />
+                        Preview
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="flex-1"
+                        onClick={() => handleDownloadBillPdf(inv)}
+                      >
+                        <FileDown className="h-4 w-4" />
+                        PDF
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="flex-1"
+                        onClick={() => handleDirectPrint(inv)}
+                      >
+                        <Printer className="h-4 w-4" />
+                        {(inv.print_count ?? 0) > 0 ? 'Reprint' : 'Print'}
+                      </Button>
+                      {isOwner && (
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          className="shrink-0 px-2 text-destructive"
+                          disabled={deleteBillMutation.isPending}
+                          onClick={() => handleOwnerDeleteBill(inv)}
+                          title="Delete Bill (Owner only)"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
+                      )}
+                    </div>
                     {hasPermission('billing.accept_payment') && (
                       <Button
                         size="sm"
-                        className="flex-1"
+                        className="w-full"
                         onClick={() => openPaymentModal(inv)}
                       >
                         Accept Payment
-                      </Button>
-                    )}
-                    {isOwner && (
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        className="text-destructive px-2"
-                        disabled={deleteBillMutation.isPending}
-                        onClick={() => handleOwnerDeleteBill(inv)}
-                        title="Delete Bill (Owner only)"
-                      >
-                        <Trash2 className="h-4 w-4" />
                       </Button>
                     )}
                   </div>
@@ -1045,6 +1081,11 @@ export function BillingPage() {
                       >
                         {inv.status.replace('_', ' ')}
                       </Badge>
+                      {inv.is_baki && !['paid', 'cancelled', 'refunded'].includes(inv.status) && (
+                        <Badge variant="warning" className="uppercase text-[10px]">
+                          Baki
+                        </Badge>
+                      )}
                     </div>
                     <p className="text-xs text-muted-foreground">
                       {inv.table_number_snapshot ? `Table ${inv.table_number_snapshot} • ` : ''}
@@ -1166,7 +1207,7 @@ export function BillingPage() {
                 {(
                   [
                     { id: 'cash', label: 'Cash', icon: Banknote },
-                    { id: 'upi', label: 'UPI', icon: Smartphone },
+                    { id: 'upi', label: 'Online / UPI', icon: Smartphone },
                     { id: 'card', label: 'Card', icon: CreditCard },
                     { id: 'other', label: 'Other', icon: ReceiptText },
                   ] as const
@@ -1189,50 +1230,106 @@ export function BillingPage() {
                     </button>
                   );
                 })}
+
+                {bakiEnabled && (
+                  <button
+                    type="button"
+                    onClick={() => setPayMethod('baki')}
+                    className={cn(
+                      'col-span-2 flex min-h-[48px] items-center justify-center gap-2 rounded-xl border text-sm font-semibold transition-colors',
+                      payMethod === 'baki'
+                        ? 'border-amber-500 bg-amber-500 text-white shadow-sm'
+                        : 'border-amber-300 bg-amber-50/70 text-amber-900 hover:bg-amber-100 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200 dark:hover:bg-amber-950/70'
+                    )}
+                  >
+                    <Clock3 className="h-4 w-4" />
+                    Baki (Bill Payment is Pending)
+                  </button>
+                )}
               </div>
 
-              <div className="space-y-1">
-                <Label>Payment Amount (₹) — Full or Partial</Label>
-                <Input
-                  type="number"
-                  step="0.01"
-                  max={payInvoice.balance_amount}
-                  value={payAmount}
-                  onChange={(e) => setPayAmount(e.target.value)}
-                  className="text-lg font-bold tabular-nums"
-                />
-              </div>
+              {payMethod === 'baki' ? (
+                <>
+                  <div className="rounded-xl border border-amber-300 bg-amber-50/80 p-3 text-xs text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
+                    No payment collected right now. Invoice{' '}
+                    <strong>{payInvoice.invoice_number}</strong> (
+                    <strong className="tabular-nums">{formatINR(payInvoice.balance_amount)}</strong>)
+                    will stay in <strong>Pending Payments</strong> as <strong>Baki</strong> until settled.
+                  </div>
 
-              <div className="space-y-1">
-                <Label>Reference / UTR / Card Last 4 (Optional)</Label>
-                <Input
-                  placeholder="e.g. UPI Ref 4321..."
-                  value={payRef}
-                  onChange={(e) => setPayRef(e.target.value)}
-                />
-              </div>
+                  <div className="space-y-1">
+                    <Label>Baki Note / Customer Remark (Optional)</Label>
+                    <Input
+                      placeholder="e.g. Will pay tomorrow / Regular khata"
+                      value={payRef}
+                      onChange={(e) => setPayRef(e.target.value)}
+                    />
+                  </div>
 
-              <Button
-                type="button"
-                size="touch"
-                className="w-full"
-                disabled={!isOnline || paymentMutation.isPending}
-                onClick={() =>
-                  paymentMutation.mutate({
-                    businessId: businessId!,
-                    invoiceId: payInvoice.id,
-                    paymentMethod: payMethod,
-                    amount: Number(payAmount) || 0,
-                    referenceNumber: payRef,
-                    idempotencyKey: payIdempotencyKey,
-                    closeTableIfPaid: true,
-                  })
-                }
-              >
-                {paymentMutation.isPending
-                  ? 'Processing...'
-                  : `Confirm Payment (${formatINR(Number(payAmount) || 0)})`}
-              </Button>
+                  <Button
+                    type="button"
+                    size="touch"
+                    className="w-full bg-amber-600 text-white hover:bg-amber-700"
+                    disabled={!isOnline || bakiMutation.isPending}
+                    onClick={() =>
+                      bakiMutation.mutate({
+                        businessId: businessId!,
+                        invoiceId: payInvoice.id,
+                        notes: payRef,
+                      })
+                    }
+                  >
+                    {bakiMutation.isPending
+                      ? 'Saving Baki...'
+                      : `Confirm Baki (${formatINR(payInvoice.balance_amount)} Pending)`}
+                  </Button>
+                </>
+              ) : (
+                <>
+                  <div className="space-y-1">
+                    <Label>Payment Amount (₹) — Full or Partial</Label>
+                    <Input
+                      type="number"
+                      step="0.01"
+                      max={payInvoice.balance_amount}
+                      value={payAmount}
+                      onChange={(e) => setPayAmount(e.target.value)}
+                      className="text-lg font-bold tabular-nums"
+                    />
+                  </div>
+
+                  <div className="space-y-1">
+                    <Label>Reference / UTR / Card Last 4 (Optional)</Label>
+                    <Input
+                      placeholder="e.g. UPI Ref 4321..."
+                      value={payRef}
+                      onChange={(e) => setPayRef(e.target.value)}
+                    />
+                  </div>
+
+                  <Button
+                    type="button"
+                    size="touch"
+                    className="w-full"
+                    disabled={!isOnline || paymentMutation.isPending}
+                    onClick={() =>
+                      paymentMutation.mutate({
+                        businessId: businessId!,
+                        invoiceId: payInvoice.id,
+                        paymentMethod: payMethod,
+                        amount: Number(payAmount) || 0,
+                        referenceNumber: payRef,
+                        idempotencyKey: payIdempotencyKey,
+                        closeTableIfPaid: true,
+                      })
+                    }
+                  >
+                    {paymentMutation.isPending
+                      ? 'Processing...'
+                      : `Confirm Payment (${formatINR(Number(payAmount) || 0)})`}
+                  </Button>
+                </>
+              )}
             </div>
           )}
         </DialogContent>

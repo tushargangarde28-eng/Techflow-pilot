@@ -123,11 +123,11 @@ export function CustomersPage() {
             >
               <CardHeader className="pb-2">
                 <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <CardTitle className="text-base">{c.full_name}</CardTitle>
-                    <CardDescription>{c.phone || 'No phone number'}</CardDescription>
+                  <div className="min-w-0 flex-1">
+                    <CardTitle className="truncate text-base">{c.full_name}</CardTitle>
+                    <CardDescription className="truncate">{c.phone || 'No phone number'}</CardDescription>
                   </div>
-                  <div className="flex items-center gap-1.5">
+                  <div className="flex shrink-0 items-center gap-1.5">
                     <Badge variant="outline">{c.total_visits} visits</Badge>
                     {isOwner && (
                       <button
@@ -239,15 +239,15 @@ export function CustomersPage() {
                   historyQuery.data!.map((inv) => (
                     <div
                       key={inv.id}
-                      className="flex items-center justify-between rounded-xl border p-3 text-sm"
+                      className="flex items-center justify-between gap-2 rounded-xl border p-3 text-sm"
                     >
-                      <div>
-                        <p className="font-semibold">{inv.invoice_number}</p>
-                        <p className="text-xs text-muted-foreground">
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate font-semibold">{inv.invoice_number}</p>
+                        <p className="truncate text-xs text-muted-foreground">
                           {formatDateTime(inv.issued_at)} • {inv.status.toUpperCase()}
                         </p>
                       </div>
-                      <div className="flex items-center gap-2">
+                      <div className="flex shrink-0 items-center gap-2">
                         <span className="font-bold tabular-nums">{formatINR(inv.total_amount)}</span>
                         <Button
                           size="sm"

@@ -420,13 +420,20 @@ export function MobileBillingView(props: MobileBillingViewProps) {
                 key={inv.id}
                 className="rounded-2xl border-2 border-amber-300 bg-card p-4 space-y-3 dark:border-amber-800"
               >
-                <div className="flex items-center justify-between">
-                  <div>
-                    <p className="font-bold">
-                      {inv.table_number_snapshot
-                        ? `Table ${inv.table_number_snapshot}`
-                        : inv.invoice_number}
-                    </p>
+                <div className="flex items-center justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <p className="font-bold">
+                        {inv.table_number_snapshot
+                          ? `Table ${inv.table_number_snapshot}`
+                          : inv.invoice_number}
+                      </p>
+                      {inv.is_baki && (
+                        <Badge variant="warning" className="text-[10px] uppercase">
+                          Baki
+                        </Badge>
+                      )}
+                    </div>
                     <p className="text-xs text-muted-foreground">{inv.invoice_number}</p>
                   </div>
                   <span className="text-xl font-bold text-amber-700 dark:text-amber-400 tabular-nums">
@@ -434,68 +441,73 @@ export function MobileBillingView(props: MobileBillingViewProps) {
                   </span>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={() => props.onPreviewReceipt(inv)}
-                  >
-                    <Eye className="h-4 w-4" />
-                    Preview
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={() => props.onDownloadPdf(inv)}
-                  >
-                    <FileDown className="h-4 w-4" />
-                    PDF
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={() =>
-                      (inv.print_count ?? 0) > 0
-                        ? props.onReprintBill(inv)
-                        : props.onPrintBill(inv)
-                    }
-                  >
-                    {(inv.print_count ?? 0) > 0 ? (
-                      <>
-                        <RotateCcw className="h-4 w-4" />
-                        Reprint
-                      </>
-                    ) : (
-                      <>
-                        <Printer className="h-4 w-4" />
-                        Print
-                      </>
+                <div className="space-y-2.5">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="flex-1"
+                      onClick={() => props.onPreviewReceipt(inv)}
+                    >
+                      <Eye className="h-4 w-4" />
+                      Preview
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="flex-1"
+                      onClick={() => props.onDownloadPdf(inv)}
+                    >
+                      <FileDown className="h-4 w-4" />
+                      PDF
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="flex-1"
+                      onClick={() =>
+                        (inv.print_count ?? 0) > 0
+                          ? props.onReprintBill(inv)
+                          : props.onPrintBill(inv)
+                      }
+                    >
+                      {(inv.print_count ?? 0) > 0 ? (
+                        <>
+                          <RotateCcw className="h-4 w-4" />
+                          Reprint
+                        </>
+                      ) : (
+                        <>
+                          <Printer className="h-4 w-4" />
+                          Print
+                        </>
+                      )}
+                    </Button>
+                    {props.isOwner && (
+                      <Button
+                        type="button"
+                        size="icon"
+                        variant="ghost"
+                        className="h-9 w-9 shrink-0 text-destructive"
+                        onClick={() => props.onDeleteBill(inv)}
+                        aria-label={`Delete bill ${inv.invoice_number}`}
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </Button>
                     )}
-                  </Button>
+                  </div>
                   {props.canAcceptPayment && (
                     <Button
                       type="button"
                       size="touch"
-                      className="flex-1"
+                      className="w-full"
                       disabled={!props.isOnline}
                       onClick={() => props.onOpenPayment(inv)}
                     >
-                      Pay Now
-                    </Button>
-                  )}
-                  {props.isOwner && (
-                    <Button
-                      type="button"
-                      size="icon"
-                      variant="ghost"
-                      className="h-12 w-12 text-destructive"
-                      onClick={() => props.onDeleteBill(inv)}
-                      aria-label={`Delete bill ${inv.invoice_number}`}
-                    >
-                      <Trash2 className="h-5 w-5" />
+                      Pay Now ({formatINR(inv.balance_amount)})
                     </Button>
                   )}
                 </div>
@@ -511,60 +523,73 @@ export function MobileBillingView(props: MobileBillingViewProps) {
           {props.allInvoices.slice(0, 30).map((inv) => (
             <div
               key={inv.id}
-              className="flex items-center justify-between rounded-2xl border bg-card p-3.5"
+              className="flex flex-col gap-2.5 rounded-2xl border bg-card p-3.5"
             >
-              <div className="min-w-0 pr-2">
-                <div className="flex items-center gap-1.5">
-                  <span className="font-bold text-sm">{inv.invoice_number}</span>
-                  <Badge
-                    variant={
-                      inv.status === 'paid'
-                        ? 'success'
-                        : inv.status === 'cancelled' || inv.status === 'refunded'
-                          ? 'destructive'
-                          : 'warning'
-                    }
-                    className="text-[10px] uppercase"
-                  >
-                    {inv.status.replace('_', ' ')}
-                  </Badge>
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="font-bold text-sm">{inv.invoice_number}</span>
+                    <Badge
+                      variant={
+                        inv.status === 'paid'
+                          ? 'success'
+                          : inv.status === 'cancelled' || inv.status === 'refunded'
+                            ? 'destructive'
+                            : 'warning'
+                      }
+                      className="text-[10px] uppercase"
+                    >
+                      {inv.status.replace('_', ' ')}
+                    </Badge>
+                    {inv.is_baki && !['paid', 'cancelled', 'refunded'].includes(inv.status) && (
+                      <Badge variant="warning" className="text-[10px] uppercase">
+                        Baki
+                      </Badge>
+                    )}
+                  </div>
+                  <p className="mt-0.5 text-xs text-muted-foreground truncate">
+                    {inv.table_number_snapshot ? `Table ${inv.table_number_snapshot} • ` : ''}
+                    {formatDateTime(inv.issued_at)}
+                  </p>
                 </div>
-                <p className="text-xs text-muted-foreground truncate">
-                  {inv.table_number_snapshot ? `Table ${inv.table_number_snapshot} • ` : ''}
-                  {formatDateTime(inv.issued_at)}
-                </p>
-              </div>
-              <div className="flex items-center gap-1.5 shrink-0">
-                <span className="font-bold text-sm tabular-nums mr-1">
+                <span className="shrink-0 font-bold text-base tabular-nums">
                   {formatINR(inv.total_amount)}
                 </span>
+              </div>
+
+              <div className="flex items-center justify-end gap-1.5 border-t pt-2">
                 {inv.status !== 'cancelled' && (
                   <>
                     <Button
                       type="button"
-                      size="icon"
+                      size="sm"
                       variant="outline"
+                      className="h-8 flex-1 text-xs"
                       onClick={() => props.onPreviewReceipt(inv)}
                       aria-label="Preview receipt"
                       title="Preview Bill"
                     >
-                      <Eye className="h-4 w-4" />
+                      <Eye className="h-3.5 w-3.5" />
+                      Preview
                     </Button>
                     <Button
                       type="button"
-                      size="icon"
+                      size="sm"
                       variant="outline"
+                      className="h-8 flex-1 text-xs"
                       onClick={() => props.onDownloadPdf(inv)}
                       aria-label="Download PDF"
                       title="Download PDF"
                     >
-                      <FileDown className="h-4 w-4" />
+                      <FileDown className="h-3.5 w-3.5" />
+                      PDF
                     </Button>
                     {props.canReprint && (
                       <Button
                         type="button"
-                        size="icon"
+                        size="sm"
                         variant="outline"
+                        className="h-8 flex-1 text-xs"
                         onClick={() =>
                           (inv.print_count ?? 0) > 0
                             ? props.onReprintBill(inv)
@@ -574,9 +599,15 @@ export function MobileBillingView(props: MobileBillingViewProps) {
                         title={(inv.print_count ?? 0) > 0 ? 'Reprint Bill' : 'Print Bill'}
                       >
                         {(inv.print_count ?? 0) > 0 ? (
-                          <RotateCcw className="h-4 w-4" />
+                          <>
+                            <RotateCcw className="h-3.5 w-3.5" />
+                            Reprint
+                          </>
                         ) : (
-                          <Printer className="h-4 w-4" />
+                          <>
+                            <Printer className="h-3.5 w-3.5" />
+                            Print
+                          </>
                         )}
                       </Button>
                     )}
@@ -587,7 +618,7 @@ export function MobileBillingView(props: MobileBillingViewProps) {
                     type="button"
                     size="icon"
                     variant="ghost"
-                    className="text-destructive"
+                    className="h-8 w-8 shrink-0 text-destructive"
                     onClick={() => props.onDeleteBill(inv)}
                     aria-label={`Delete bill ${inv.invoice_number}`}
                   >

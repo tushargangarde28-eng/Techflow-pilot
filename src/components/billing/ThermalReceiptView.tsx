@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { forwardRef, useEffect, useState } from 'react';
 import type { Invoice } from '@/types/pos';
 import {
   buildReceiptDisplayModel,
@@ -7,15 +7,14 @@ import {
   generateUpiQrDataUrl,
 } from '@/utils/receiptFormatter';
 
-export function ThermalReceiptView({
-  invoice,
-  paperWidthMm = 80,
-  isReprint,
-}: {
-  invoice: Invoice;
-  paperWidthMm?: 58 | 80;
-  isReprint?: boolean;
-}) {
+export const ThermalReceiptView = forwardRef<
+  HTMLDivElement,
+  {
+    invoice: Invoice;
+    paperWidthMm?: 58 | 80;
+    isReprint?: boolean;
+  }
+>(function ThermalReceiptView({ invoice, paperWidthMm = 80, isReprint }, ref) {
   const model = buildReceiptDisplayModel(invoice, { isReprint });
   const [qrDataUrl, setQrDataUrl] = useState<string | null>(null);
 
@@ -39,6 +38,7 @@ export function ThermalReceiptView({
 
   return (
     <div
+      ref={ref}
       style={{
         width: isNarrow ? '230px' : '320px',
         backgroundColor: '#ffffff',
@@ -65,6 +65,7 @@ export function ThermalReceiptView({
           <img
             src={model.logoUrl}
             alt={model.restaurantName}
+            crossOrigin="anonymous"
             className="mx-auto mb-1.5 max-h-10 max-w-[110px] object-contain grayscale contrast-125"
           />
         )}
@@ -259,7 +260,9 @@ export function ThermalReceiptView({
           )}
           {model.balanceAmount > 0 && (
             <div className="flex justify-between font-bold">
-              <span>Balance Due</span>
+              <span>
+                Balance Due (<strong className="font-extrabold">Baki</strong>)
+              </span>
               <span>{formatMoneyRupee(model.balanceAmount)}</span>
             </div>
           )}
@@ -297,4 +300,4 @@ export function ThermalReceiptView({
       </div>
     </div>
   );
-}
+});

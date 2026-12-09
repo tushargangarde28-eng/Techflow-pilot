@@ -555,9 +555,9 @@ export function SettingsPage() {
                       key={member.id}
                       className="flex flex-col justify-between gap-3 rounded-xl border p-4 sm:flex-row sm:items-center"
                     >
-                      <div className="space-y-0.5">
+                      <div className="min-w-0 space-y-0.5">
                         <div className="flex flex-wrap items-center gap-2">
-                          <span className="font-semibold">
+                          <span className="truncate font-semibold">
                             {member.profile?.full_name ?? 'Staff User'}
                           </span>
                           <Badge variant={member.is_active ? 'success' : 'destructive'}>
@@ -565,7 +565,7 @@ export function SettingsPage() {
                           </Badge>
                           {isSelf && <Badge variant="outline">You</Badge>}
                         </div>
-                        <p className="text-xs text-muted-foreground">
+                        <p className="truncate text-xs text-muted-foreground">
                           {member.profile?.email} {member.profile?.phone ? `• ${member.profile.phone}` : ''}
                         </p>
                       </div>
@@ -661,14 +661,14 @@ export function SettingsPage() {
                     key={item.permissionKey}
                     className="flex flex-col justify-between gap-3 rounded-xl border p-3.5 sm:flex-row sm:items-center"
                   >
-                    <div className="space-y-0.5">
+                    <div className="min-w-0 space-y-0.5">
                       <p className="text-sm font-semibold">{item.description}</p>
-                      <p className="font-mono text-xs text-muted-foreground">
+                      <p className="truncate font-mono text-xs text-muted-foreground">
                         {item.permissionKey}
                       </p>
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-4">
+                    <div className="grid grid-cols-3 gap-2 border-t pt-2.5 sm:flex sm:shrink-0 sm:items-center sm:gap-4 sm:border-t-0 sm:pt-0">
                       <div className="flex items-center gap-2">
                         <span className="text-xs font-medium text-muted-foreground">Owner</span>
                         <Switch checked={true} disabled />
@@ -848,7 +848,7 @@ export function SettingsPage() {
                 Defaults for Food &amp; Liquor billing and 58mm/80mm thermal receipts.
               </CardDescription>
             </CardHeader>
-            <CardContent className="grid gap-4 sm:grid-cols-3">
+            <CardContent className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               <div className="space-y-1.5">
                 <Label>Food Invoice Prefix</Label>
                 <Input
@@ -941,7 +941,7 @@ export function SettingsPage() {
                   placeholder={bizForm.name || 'Hotel Name'}
                 />
               </div>
-              <div className="space-y-1.5 sm:col-span-3">
+              <div className="space-y-1.5 sm:col-span-2 lg:col-span-3">
                 <Label>Custom Static UPI QR Image URL (Optional — auto-generated from UPI ID if blank)</Label>
                 <Input
                   value={bizForm.upi_qr_url}
@@ -949,7 +949,7 @@ export function SettingsPage() {
                   placeholder="https://... (optional)"
                 />
               </div>
-              <div className="flex items-center justify-between rounded-xl border p-3 sm:col-span-3">
+              <div className="flex items-center justify-between gap-3 rounded-xl border p-3 sm:col-span-2 lg:col-span-3">
                 <div>
                   <p className="text-sm font-medium">Allow Combined Food + Liquor Bills</p>
                   <p className="text-xs text-muted-foreground">
@@ -963,7 +963,7 @@ export function SettingsPage() {
                   }
                 />
               </div>
-              <div className="space-y-1.5 sm:col-span-2">
+              <div className="space-y-1.5 lg:col-span-2">
                 <Label>Thank You Greeting</Label>
                 <Input
                   value={tplForm.thank_you_text}
@@ -988,7 +988,7 @@ export function SettingsPage() {
                   <option value="gst_single">Single GST</option>
                 </Select>
               </div>
-              <div className="space-y-1.5 sm:col-span-3">
+              <div className="space-y-1.5 sm:col-span-2 lg:col-span-3">
                 <Label>Receipt Footer Message (Optional)</Label>
                 <Input
                   value={bizForm.receipt_footer_note}
@@ -998,7 +998,7 @@ export function SettingsPage() {
               </div>
 
               {/* Thermal Receipt Visibility Controls */}
-              <div className="sm:col-span-3 border-t pt-4">
+              <div className="border-t pt-4 sm:col-span-2 lg:col-span-3">
                 <p className="mb-2.5 text-sm font-semibold">Thermal Receipt Fields</p>
                 <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
                   {[
@@ -1032,7 +1032,7 @@ export function SettingsPage() {
 
           <Card>
             <CardHeader>
-              <div className="flex items-center justify-between">
+              <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                 <div>
                   <CardTitle>Thermal Receipt Preview ({bizForm.receipt_paper_width_mm}mm)</CardTitle>
                   <CardDescription>
@@ -1043,13 +1043,14 @@ export function SettingsPage() {
                   type="button"
                   size="sm"
                   variant="outline"
+                  className="self-start sm:self-auto"
                   onClick={() => setTplForm(DEFAULT_INVOICE_TEMPLATE)}
                 >
                   Reset Layout Defaults
                 </Button>
               </div>
             </CardHeader>
-            <CardContent className="flex justify-center overflow-x-auto rounded-xl bg-slate-100 p-4 dark:bg-slate-900">
+            <CardContent className="mx-4 mb-4 flex justify-center overflow-x-auto rounded-xl bg-slate-100 p-4 pt-4 dark:bg-slate-900 sm:mx-5 sm:mb-5">
               <ThermalReceiptView
                 invoice={samplePreviewInvoice}
                 paperWidthMm={(bizForm.receipt_paper_width_mm as 58 | 80) || 80}
@@ -1112,10 +1113,10 @@ export function SettingsPage() {
                 {context.subscription.entitlements.map((ent) => (
                   <div
                     key={ent.entitlement_key}
-                    className="flex items-center justify-between px-4 py-2.5 text-sm"
+                    className="flex items-center justify-between gap-2 px-4 py-2.5 text-sm"
                   >
-                    <span className="font-medium">{ent.entitlement_key}</span>
-                    <div className="flex items-center gap-2">
+                    <span className="min-w-0 truncate font-medium">{ent.entitlement_key}</span>
+                    <div className="flex shrink-0 items-center gap-2">
                       <span className="text-xs text-muted-foreground">
                         {ent.limit_value === null ? 'Unlimited' : `Limit: ${ent.limit_value}`}
                       </span>

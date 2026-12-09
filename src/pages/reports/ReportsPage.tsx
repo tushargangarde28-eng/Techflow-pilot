@@ -160,19 +160,19 @@ export function ReportsPage() {
             </Button>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 sm:flex sm:flex-wrap">
             <Input
               type="date"
               value={fromDate}
               onChange={(e) => setFromDate(e.target.value)}
-              className="w-full sm:w-auto h-9 text-xs"
+              className="h-9 min-w-0 text-xs sm:w-auto"
             />
-            <span className="text-xs text-muted-foreground">to</span>
+            <span className="text-center text-xs text-muted-foreground">to</span>
             <Input
               type="date"
               value={toDate}
               onChange={(e) => setToDate(e.target.value)}
-              className="w-full sm:w-auto h-9 text-xs"
+              className="h-9 min-w-0 text-xs sm:w-auto"
             />
           </div>
         </CardContent>
@@ -363,7 +363,7 @@ export function ReportsPage() {
                   <CardTitle className="text-base">Payment Method Breakdown</CardTitle>
                   <CardDescription>Actual recorded payment receipts in period</CardDescription>
                 </CardHeader>
-                <CardContent className="grid gap-3 sm:grid-cols-4">
+                <CardContent className="grid grid-cols-2 gap-3 sm:grid-cols-4">
                   {(
                     [
                       { label: 'Cash', val: r.payment_methods.cash },
@@ -427,7 +427,7 @@ export function ReportsPage() {
                 <CardContent className="overflow-x-auto">
                   <table className="w-full text-left text-sm">
                     <thead>
-                      <tr className="border-b text-xs text-muted-foreground">
+                      <tr className="border-b text-xs text-muted-foreground whitespace-nowrap">
                         <th className="py-2 pr-3">Item</th>
                         <th className="py-2 pr-3">Type</th>
                         <th className="py-2 pr-3 text-right">Current</th>
@@ -530,16 +530,16 @@ export function ReportsPage() {
                       <div
                         key={row.label}
                         className={cn(
-                          'flex items-center justify-between rounded-xl border px-4 py-3 tabular-nums',
+                          'flex items-center justify-between gap-3 rounded-xl border px-4 py-3 tabular-nums',
                           row.highlight && 'border-primary bg-primary/5'
                         )}
                       >
-                        <span className={row.bold ? 'font-semibold' : 'text-muted-foreground'}>
+                        <span className={cn('min-w-0', row.bold ? 'font-semibold' : 'text-muted-foreground')}>
                           {row.label}
                         </span>
                         <span
                           className={cn(
-                            'font-bold',
+                            'shrink-0 font-bold',
                             row.val < 0 ? 'text-destructive' : row.bold ? 'text-primary' : ''
                           )}
                         >

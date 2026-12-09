@@ -1,11 +1,11 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Bluetooth, Eye, FileDown, Printer, RotateCcw, Share2 } from 'lucide-react';
 import type { Invoice } from '@/types/pos';
-import { buildThermalReceiptText } from '@/utils/receiptFormatter';
 import { downloadThermalReceiptPdf } from '@/utils/receiptPdf';
+import { shareReceiptImage } from '@/utils/receiptImage';
 import { executeDirectBillPrint } from '@/utils/receiptPrint';
 import { isNativeBluetoothSupported } from '@/services/printerService';
-import { cn, formatINR } from '@/lib/utils';
+import { cn } from '@/lib/utils';
 import { ThermalReceiptView } from '@/components/billing/ThermalReceiptView';
 import {
   Dialog,
@@ -37,6 +37,8 @@ export function ReceiptPreviewModal({
   const [printingBt, setPrintingBt] = useState(false);
   const [printingBrowser, setPrintingBrowser] = useState(false);
   const [downloadingPdf, setDownloadingPdf] = useState(false);
+  const [sharingImage, setSharingImage] = useState(false);
+  const receiptRef = useRef<HTMLDivElement>(null);
   const nativeBt = isNativeBluetoothSupported();
 
   useEffect(() => {
@@ -50,7 +52,6 @@ export function ReceiptPreviewModal({
 
   const isAlreadyPrinted = (invoice.print_count ?? 0) > 0;
   const isReprintMode = forceReprintView || isAlreadyPrinted;
-  const receiptText = buildThermalReceiptText(invoice, paperWidth, { isReprint: isReprintMode });
 
   const handleBluetoothPrint = async () => {
     setShareMsg(null);
@@ -115,25 +116,29 @@ export function ReceiptPreviewModal({
 
   const handleShare = async () => {
     setShareMsg(null);
-    const summary = `TAX INVOICE ${invoice.invoice_number} - ${
-      invoice.business_snapshot?.name ?? 'Restaurant POS'
-    }\nTotal: ${formatINR(invoice.total_amount)}\nStatus: ${invoice.status.toUpperCase()}`;
-    if (navigator.share) {
-      try {
-        await navigator.share({
-          title: `Bill ${invoice.invoice_number}`,
-          text: receiptText,
-        });
-        return;
-      } catch {
-        return;
-      }
+    if (!receiptRef.current) {
+      setShareMsg('Receipt preview is not ready yet.');
+      return;
     }
+    setSharingImage(true);
     try {
-      await navigator.clipboard.writeText(summary + '\n\n' + receiptText);
-      setShareMsg('Receipt text copied to clipboard.');
-    } catch {
-      setShareMsg('Sharing is not supported in this browser; use Print or Download PDF.');
+      const res = await shareReceiptImage({
+        element: receiptRef.current,
+        invoice,
+      });
+      if (res.mode === 'shared') {
+        setShareMsg('Bill image shared.');
+      } else if (res.mode === 'downloaded') {
+        setShareMsg(
+          res.copiedToClipboard
+            ? `Saved bill image (${paperWidth}mm PNG) & copied to clipboard.`
+            : `Saved bill image (${paperWidth}mm PNG) — ready to share.`
+        );
+      }
+    } catch (err) {
+      setShareMsg(err instanceof Error ? err.message : 'Unable to export bill image.');
+    } finally {
+      setSharingImage(false);
     }
   };
 
@@ -193,6 +198,7 @@ export function ReceiptPreviewModal({
         {/* Clean White Thermal Receipt Paper Preview */}
         <div className="flex flex-col items-center overflow-x-auto rounded-xl border bg-slate-200/80 p-3 dark:bg-slate-900">
           <ThermalReceiptView
+            ref={receiptRef}
             invoice={invoice}
             paperWidthMm={paperWidth}
             isReprint={isReprintMode}
@@ -205,9 +211,9 @@ export function ReceiptPreviewModal({
 
         {/* Action Buttons: Print Bill / Reprint Bill / Download PDF / Bluetooth / Share */}
         <div className="mt-4 flex flex-wrap justify-end gap-2">
-          <Button type="button" variant="outline" size="sm" onClick={handleShare}>
+          <Button type="button" variant="outline" size="sm" disabled={sharingImage} onClick={handleShare}>
             <Share2 className="h-4 w-4" />
-            Share
+            {sharingImage ? 'Preparing...' : 'Share Image'}
           </Button>
           <Button
             type="button"

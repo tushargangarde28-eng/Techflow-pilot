@@ -353,6 +353,7 @@ export async function updateAdminBusinessInvoiceConfig(params: {
   defaultLiquorTaxPercent: number;
   gstEnabled?: boolean;
   discountEnabled?: boolean;
+  bakiEnabled?: boolean;
   serviceChargePercent?: number;
   pricesIncludeTax: boolean;
   allowCombinedFoodLiquorBill: boolean;
@@ -394,7 +395,16 @@ export async function updateAdminBusinessInvoiceConfig(params: {
     p_service_charge_percent: params.serviceChargePercent ?? 0,
     p_gst_enabled: params.gstEnabled ?? true,
     p_discount_enabled: params.discountEnabled ?? true,
+    p_baki_enabled: params.bakiEnabled ?? true,
   });
-  if (error) throw error;
+  if (error) {
+    const msg = error.message?.toLowerCase() ?? '';
+    if (error.code === 'PGRST202' || msg.includes('could not find the function')) {
+      throw new Error(
+        'Database migration 202612040023_baki_pending_option.sql must be applied in Supabase SQL Editor to save the Baki toggle.'
+      );
+    }
+    throw error;
+  }
   return data as AdminBusinessInvoiceConfig;
 }

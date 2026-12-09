@@ -21,12 +21,12 @@ export function Dialog({ open, onOpenChange, children }: DialogProps) {
   if (!open) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center">
+    <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-4">
       <div
         className="fixed inset-0 bg-slate-950/50 backdrop-blur-[1px] transition-opacity"
         onClick={() => onOpenChange(false)}
       />
-      <div className="relative z-50 w-full max-w-lg animate-in fade-in-0 zoom-in-95 p-0 sm:p-4">
+      <div className="relative z-50 flex w-full justify-center animate-in fade-in-0 zoom-in-95">
         {children}
       </div>
     </div>
@@ -45,7 +45,7 @@ export function DialogContent({
   return (
     <div
       className={cn(
-        'relative rounded-t-2xl sm:rounded-2xl border bg-card p-6 text-card-foreground shadow-xl max-h-[90vh] overflow-y-auto',
+        'relative w-full max-w-lg rounded-t-2xl sm:rounded-2xl border bg-card p-4 pb-[calc(1.25rem+env(safe-area-inset-bottom,0px))] sm:p-6 text-card-foreground shadow-xl max-h-[92dvh] overflow-y-auto',
         className
       )}
     >

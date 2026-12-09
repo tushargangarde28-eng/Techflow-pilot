@@ -262,7 +262,7 @@ export async function downloadThermalReceiptPdf(
         addPair(`Paid (${model.paymentStatus})`, formatMoneyRupee(model.paidAmount, 'Rs.'), false, smallFontSize);
       }
       if (model.balanceAmount > 0) {
-        addPair('Balance Due', formatMoneyRupee(model.balanceAmount, 'Rs.'), true, smallFontSize);
+        addPair('Balance Due (Baki)', formatMoneyRupee(model.balanceAmount, 'Rs.'), true, smallFontSize);
       }
       if (model.paymentDetails.length > 0) {
         addCenteredLines(model.paymentDetails.join(' | '), smallFontSize, false, 0.5);

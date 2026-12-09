@@ -596,8 +596,8 @@ export function InventoryPage() {
                 <>
                   <div className="space-y-2">
                     {recipeRows.map((row, idx) => (
-                      <div key={idx} className="grid grid-cols-12 gap-2 items-center">
-                        <div className="col-span-5">
+                      <div key={idx} className="grid grid-cols-12 items-center gap-2 rounded-xl border p-2 sm:border-0 sm:p-0">
+                        <div className="col-span-12 sm:col-span-5">
                           <Select
                             value={row.inventory_item_id}
                             onChange={(e) => {
@@ -619,7 +619,7 @@ export function InventoryPage() {
                             ))}
                           </Select>
                         </div>
-                        <div className="col-span-3">
+                        <div className="col-span-5 sm:col-span-3">
                           <Input
                             type="number"
                             step="0.001"
@@ -632,7 +632,7 @@ export function InventoryPage() {
                             }}
                           />
                         </div>
-                        <div className="col-span-3">
+                        <div className="col-span-5 sm:col-span-3">
                           <Select
                             value={row.unit}
                             onChange={(e) => {
@@ -649,12 +649,13 @@ export function InventoryPage() {
                             <option value="bottle">bottle</option>
                           </Select>
                         </div>
-                        <div className="col-span-1 flex justify-end">
+                        <div className="col-span-2 flex justify-end sm:col-span-1">
                           <button
                             type="button"
                             onClick={() =>
                               setRecipeRows(recipeRows.filter((_, i) => i !== idx))
                             }
+                            aria-label="Remove ingredient"
                             className="rounded-lg p-2 text-destructive hover:bg-destructive/10"
                           >
                             <Trash2 className="h-4 w-4" />
@@ -811,8 +812,8 @@ export function InventoryPage() {
                   key={m.id}
                   className="flex flex-col justify-between gap-2 rounded-xl border p-3 text-sm sm:flex-row sm:items-center"
                 >
-                  <div>
-                    <div className="flex items-center gap-2">
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
                       <span className="font-semibold">{m.inventory_item?.name ?? 'Item'}</span>
                       <Badge variant="outline" className="text-[10px] capitalize">
                         {m.movement_type.replace('_', ' ')}
@@ -822,7 +823,7 @@ export function InventoryPage() {
                       {formatDateTime(m.created_at)} • {m.notes ?? ''} • {m.actor?.full_name ?? 'System'}
                     </p>
                   </div>
-                  <div className="text-right tabular-nums">
+                  <div className="flex items-center justify-between gap-2 border-t pt-1.5 tabular-nums sm:block sm:border-t-0 sm:pt-0 sm:text-right">
                     <span
                       className={cn(
                         'font-bold',
@@ -1182,8 +1183,8 @@ export function InventoryPage() {
 
             <div className="space-y-2">
               {purchaseLines.map((line, idx) => (
-                <div key={idx} className="grid grid-cols-12 gap-2 items-center">
-                  <div className="col-span-6">
+                <div key={idx} className="grid grid-cols-12 items-center gap-2 rounded-xl border p-2 sm:border-0 sm:p-0">
+                  <div className={cn('col-span-12', purchaseLines.length > 1 ? 'sm:col-span-5' : 'sm:col-span-6')}>
                     <Select
                       value={line.inventory_item_id}
                       onChange={(e) => {
@@ -1200,7 +1201,7 @@ export function InventoryPage() {
                       ))}
                     </Select>
                   </div>
-                  <div className="col-span-3">
+                  <div className={cn(purchaseLines.length > 1 ? 'col-span-5 sm:col-span-3' : 'col-span-6 sm:col-span-3')}>
                     <Input
                       type="number"
                       step="0.001"
@@ -1213,7 +1214,7 @@ export function InventoryPage() {
                       }}
                     />
                   </div>
-                  <div className="col-span-3">
+                  <div className={cn(purchaseLines.length > 1 ? 'col-span-5 sm:col-span-3' : 'col-span-6 sm:col-span-3')}>
                     <Input
                       type="number"
                       step="0.01"
@@ -1226,6 +1227,20 @@ export function InventoryPage() {
                       }}
                     />
                   </div>
+                  {purchaseLines.length > 1 && (
+                    <div className="col-span-2 flex justify-end sm:col-span-1">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setPurchaseLines(purchaseLines.filter((_, i) => i !== idx))
+                        }
+                        aria-label="Remove purchase line"
+                        className="rounded-lg p-2 text-destructive hover:bg-destructive/10"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    </div>
+                  )}
                 </div>
               ))}
               <Button
